@@ -1,0 +1,3443 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國中辯論新手工作坊｜漢堡式一辯立論稿生成器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+        /* 自定義列印樣式：修正多頁講稿裁切問題，確保完整印出所有頁面 */
+        @media print {
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+            }
+            body * {
+                visibility: hidden;
+            }
+            #speech-modal {
+                position: static !important;
+                display: block !important;
+                background: transparent !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                height: auto !important;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: static !important;
+                width: 100% !important;
+                max-width: none !important;
+                max-height: none !important;
+                height: auto !important;
+                overflow: visible !important;
+                padding: 12px 20px !important;
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+                display: block !important;
+            }
+            #speech-scroll-container {
+                overflow: visible !important;
+                max-height: none !important;
+                height: auto !important;
+                padding: 12px 0 !important;
+            }
+            #speech-editor {
+                border: none !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                min-height: 0 !important;
+                font-size: 13pt !important;
+                line-height: 1.9 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+        /* 講稿區標籤樣式 */
+        .tag-pragmatic { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 0.9em; margin: 0 2px; }
+        .tag-responsible { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 0.9em; margin: 0 2px; }
+        .tag-evolve { background-color: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 0.9em; margin: 0 2px; }
+        .tag-attack { background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 0.9em; margin: 0 2px; }
+        .tag-custom { background-color: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4; padding: 1px 6px; border-radius: 6px; font-weight: 700; font-size: 0.9em; margin: 0 2px; }
+
+        /* 純淨朗讀模式（提詞機）隱藏結構標籤與色塊 */
+        .teleprompter-mode .structure-label {
+            display: none !important;
+        }
+        .teleprompter-mode .tag-pragmatic,
+        .teleprompter-mode .tag-responsible,
+        .teleprompter-mode .tag-evolve,
+        .teleprompter-mode .tag-attack,
+        .teleprompter-mode .tag-custom {
+            display: none !important;
+        }
+
+        /* 提詞機字體縮放等級 */
+        .font-size-sm { font-size: 1rem; line-height: 1.9; }
+        .font-size-md { font-size: 1.2rem; line-height: 2.0; }
+        .font-size-lg { font-size: 1.55rem; line-height: 2.1; }
+
+        /* 可編輯區塊 Placeholder 效果 */
+        [contenteditable="true"]:empty:before {
+            content: attr(data-placeholder);
+            color: #9ca3af;
+            pointer-events: none;
+            display: block;
+        }
+
+        /* 彈出視窗動畫 */
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.96) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-animate {
+            animation: modalFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-teal-200 selection:text-teal-900">
+
+    <!-- 頂部導覽列 -->
+    <header id="app-header" class="bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md transition-colors duration-300 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl sm:text-2xl font-black tracking-wide">國中辯論新手工作坊</h1>
+                        <span id="autosave-indicator" class="text-[11px] bg-black/20 px-2 py-0.5 rounded-full text-white/90 font-medium hidden sm:inline-block">💾 已自動暫存</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-white/90 font-medium">漢堡式一辯立論稿討論與生成器（AI 思考引導升級版）</p>
+                </div>
+            </div>
+            <!-- 核心價值徽章與快捷按鈕 -->
+            <div class="flex items-center gap-2 flex-wrap justify-center">
+                <div class="hidden md:flex items-center gap-1.5 text-xs font-bold bg-black/15 px-3 py-1.5 rounded-full backdrop-blur-sm">
+                    <span>班級基石：</span>
+                    <span class="bg-blue-500/80 px-2 py-0.5 rounded-md">務實</span>
+                    <span class="bg-green-500/80 px-2 py-0.5 rounded-md">負責</span>
+                    <span class="bg-purple-500/80 px-2 py-0.5 rounded-md">進化</span>
+                </div>
+                <button type="button" onclick="toggleQuickGuide()" class="bg-white/20 hover:bg-white/30 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-full backdrop-blur-sm transition-all cursor-pointer flex items-center gap-1">
+                    <span>🧭 30秒上手</span>
+                </button>
+                <button type="button" onclick="requestResetAll()" class="bg-black/20 hover:bg-black/35 text-white text-xs sm:text-sm font-bold px-3 py-1.5 rounded-full backdrop-blur-sm transition-all cursor-pointer flex items-center gap-1" title="清除瀏覽器暫存，重新開始">
+                    <span>🗑️ 重設</span>
+                </button>
+                <button type="button" onclick="handleGenerateButtonClick(false)" class="bg-white text-slate-800 hover:bg-slate-100 text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-full shadow-sm transition-all cursor-pointer flex items-center gap-1.5">
+                    <span>📄 講稿視窗</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區（底部預留空間給浮動狀態列） -->
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-28 no-print">
+
+        <!-- 提示訊息框 (替代 alert，位置上移避開底部浮動狀態列) -->
+        <div id="toast-box" class="fixed bottom-20 right-4 sm:right-6 z-[60] transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+            <div class="bg-slate-800 text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 font-medium text-sm sm:text-base max-w-md border border-slate-700">
+                <span id="toast-icon" class="text-xl">✨</span>
+                <span id="toast-msg">提示訊息</span>
+            </div>
+        </div>
+
+        <div class="space-y-6">
+
+            <!-- 新手 30 秒快速上手引導卡 (預設展開，可收合) -->
+            <div id="quick-guide-card" class="bg-gradient-to-br from-indigo-50 via-white to-sky-50 rounded-2xl shadow-sm border-2 border-indigo-200/80 p-4 sm:p-5 transition-all">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-indigo-600 text-white text-xs font-black px-2.5 py-1 rounded-lg">新手必看</span>
+                        <h3 class="text-base font-black text-indigo-950">🚀 第一次寫辯論稿？30 秒快速上手任務清單</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="loadDemoExample()" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl shadow-sm transition-colors cursor-pointer">
+                            🎯 填入示範例子看看
+                        </button>
+                        <button type="button" onclick="toggleQuickGuide()" class="text-xs font-bold text-slate-500 hover:text-slate-700 px-2 py-1 rounded-lg cursor-pointer">
+                            收合 ✕
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div class="bg-white/90 border border-indigo-100 rounded-xl p-3">
+                        <div class="font-black text-indigo-700 mb-1">1️⃣ 選題目與陣營</div>
+                        <p class="text-slate-600 leading-relaxed">確認你們這組是正方還是反方，也可填上組別與姓名方便匯出。</p>
+                    </div>
+                    <div class="bg-white/90 border border-indigo-100 rounded-xl p-3">
+                        <div class="font-black text-indigo-700 mb-1">2️⃣ 挑說話風格</div>
+                        <p class="text-slate-600 leading-relaxed">選出最適合上台同學個性的語氣（理性、溫暖、自信等）。</p>
+                    </div>
+                    <div class="bg-white/90 border border-indigo-100 rounded-xl p-3">
+                        <div class="font-black text-indigo-700 mb-1">3️⃣ 思考與獨創</div>
+                        <p class="text-slate-600 leading-relaxed">至少勾選 2 項論點，並寫下至少 1 個小組自身觀察例子即可解鎖生成！</p>
+                    </div>
+                    <div class="bg-white/90 border border-indigo-100 rounded-xl p-3">
+                        <div class="font-black text-indigo-700 mb-1">4️⃣ 提詞與模擬攻防</div>
+                        <p class="text-slate-600 leading-relaxed">開啟講稿視窗用計時器試唸，並挑戰「AI 模擬對手質詢」預演！</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 漢堡架構教學提示列 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                    <h3 class="text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <span>🍔 漢堡式一辯立論黃金結構</span>
+                    </h3>
+                    <span class="text-xs text-slate-500 font-medium">所有討論內容都會自動存在這台裝置裡，不怕誤關網頁！</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs sm:text-sm">
+                    <div class="bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-2.5 flex items-start gap-2.5">
+                        <span class="text-lg">🍞</span>
+                        <div>
+                            <span class="font-bold text-amber-900 block">上層麵包（破題立場）</span>
+                            <span class="text-amber-800 text-xs">問候主席評審，展現風格並宣告立場。</span>
+                        </div>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-200/80 rounded-xl px-3.5 py-2.5 flex items-start gap-2.5">
+                        <span class="text-lg">🥩</span>
+                        <div>
+                            <span class="font-bold text-rose-900 block">中間肉排（論點與例證）</span>
+                            <span class="text-rose-800 text-xs">扣合三大基石，結合小組觀察與預判攻防。</span>
+                        </div>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-2.5 flex items-start gap-2.5">
+                        <span class="text-lg">🍞</span>
+                        <div>
+                            <span class="font-bold text-amber-900 block">下層麵包（收尾呼籲）</span>
+                            <span class="text-amber-800 text-xs">總結我方核心價值，呼籲全場支持。</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 步驟一：選擇辯題、陣營與小組基本資料 -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 transition-all">
+                <div class="flex items-center gap-2.5 mb-4">
+                    <span id="step1-badge" class="bg-teal-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm transition-colors">1</span>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-800">步驟一：確認辯題、陣營與小組資訊</h2>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- 選填：班級、組別、一辯姓名 (自動帶入圖片匯出與複製標頭) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                        <div>
+                            <label for="input-class" class="block text-xs font-bold text-slate-600 mb-1">班級（選填）</label>
+                            <input type="text" id="input-class" oninput="updateStudentInfo('className', this.value)" placeholder="例如：801 班" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label for="input-group" class="block text-xs font-bold text-slate-600 mb-1">組別（選填）</label>
+                            <input type="text" id="input-group" oninput="updateStudentInfo('groupName', this.value)" placeholder="例如：第 3 組" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-500">
+                        </div>
+                        <div>
+                            <label for="input-speaker" class="block text-xs font-bold text-slate-600 mb-1">一辯發言人姓名（選填）</label>
+                            <input type="text" id="input-speaker" oninput="updateStudentInfo('speakerName', this.value)" placeholder="例如：王小明" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="topic-select" class="block text-sm font-bold text-slate-700 mb-1.5">請選擇本場討論辯題：</label>
+                        <select id="topic-select" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3 text-base font-bold text-slate-800 focus:outline-none focus:border-teal-500 transition-colors cursor-pointer">
+                            <!-- JS 動態填入 6 大辯題 -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">請點選我方立場（切換陣營將自動更新論點庫）：</label>
+                        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                            <button type="button" id="btn-pro" onclick="switchSide('pro')" class="py-3.5 px-4 rounded-xl border-2 font-bold text-base sm:text-lg flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shadow-sm">
+                                <span class="text-xs uppercase tracking-wider opacity-80">Affirmative</span>
+                                <span>⭕ 正方立場</span>
+                                <span id="pro-label-desc" class="text-xs font-normal text-center line-clamp-1 opacity-90">全面開放外食</span>
+                            </button>
+                            <button type="button" id="btn-con" onclick="switchSide('con')" class="py-3.5 px-4 rounded-xl border-2 font-bold text-base sm:text-lg flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shadow-sm">
+                                <span class="text-xs uppercase tracking-wider opacity-80">Negative</span>
+                                <span>❌ 反方立場</span>
+                                <span id="con-label-desc" class="text-xs font-normal text-center line-clamp-1 opacity-90">維持學校營養午餐</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 步驟二：選擇一辯發言風格 -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+                <div class="flex items-center gap-2.5 mb-2">
+                    <span id="step2-badge" class="bg-teal-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm transition-colors">2</span>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-800">步驟二：選擇一辯發言風格</h2>
+                </div>
+                <p class="text-sm text-slate-500 mb-4">挑選最符合你個人氣質的說話方式，系統將為你搭配專屬的開場破題與結尾呼籲！</p>
+
+                <div id="style-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- JS 動態填入 5 種風格卡片 -->
+                </div>
+            </section>
+
+            <!-- 步驟三：挑選核心論點與攻擊點（小組深度思考與討論區） -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                    <div class="flex items-center gap-2.5">
+                        <span id="step3-badge" class="bg-teal-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm transition-colors">3</span>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-800">步驟三：小組深度討論與思考工作區</h2>
+                    </div>
+                    <span class="text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 rounded-full">🧠 提示：善用「AI 思考引導」激盪班級實例！</span>
+                </div>
+                <p class="text-sm text-slate-500 mb-4">避免全班講稿聽起來像罐頭複製貼上！勾選論點後，請小組一起討論「教練思考引導題」，寫下屬於你們自己的真實故事。</p>
+
+                <!-- 🌟 小組思考任務進度條與原創度徽章 (防罐頭稿正向激勵) -->
+                <div class="mb-6 bg-gradient-to-r from-amber-50/90 via-yellow-50/70 to-emerald-50/80 border border-amber-200/90 rounded-2xl p-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-lg">🏆</span>
+                            <span class="font-black text-slate-800 text-sm sm:text-base">小組原創思考進度</span>
+                            <span id="originality-badge-main" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">🥉 銅牌初階稿</span>
+                        </div>
+                        <span id="originality-hint" class="text-xs font-bold text-slate-600">目標：完成 2 個小組真實觀察或獨創論點，升級金牌冠軍稿！</span>
+                    </div>
+                    <div class="w-full bg-white/90 h-3 rounded-full overflow-hidden border border-amber-200/80">
+                        <div id="originality-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500 rounded-full" style="width: 15%"></div>
+                    </div>
+                </div>
+
+                <!-- 核心論點區 -->
+                <div class="mb-6">
+                    <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                        <span>🥩 漢堡中間肉排：我方核心論點（扣合三大基石）</span>
+                    </h3>
+                    <div id="arguments-list" class="space-y-4">
+                        <!-- JS 動態填入核心論點卡片 -->
+                    </div>
+                </div>
+
+                <!-- ➕ 新增「我們小組獨創的論點」區塊 -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between flex-wrap gap-2 mb-3 border-b border-slate-100 pb-2">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <span>🌟 進階挑戰：我們小組獨創的論點（選填）</span>
+                        </h3>
+                        <button type="button" onclick="toggleCustomArgForm()" class="text-xs sm:text-sm font-bold bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 px-3 py-1.5 rounded-xl transition-colors cursor-pointer">
+                            ➕ 新增小組獨創論點
+                        </button>
+                    </div>
+
+                    <!-- 已建立的獨創論點列表 -->
+                    <div id="custom-args-list" class="space-y-3 mb-3">
+                        <!-- JS 動態填入小組獨創論點 -->
+                    </div>
+
+                    <!-- 新增獨創論點表單 (可收合) -->
+                    <div id="custom-arg-form" class="hidden bg-pink-50/50 border-2 border-pink-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="font-black text-pink-900 text-sm">✨ 寫下你們想到的絕妙觀點！</span>
+                            <button type="button" onclick="toggleCustomArgForm(false)" class="text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer">取消 ✕</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">對應班級基石：</label>
+                                <select id="custom-arg-pillar" class="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-700 focus:outline-none focus:border-pink-500">
+                                    <option value="務實">【務實】解決實際問題</option>
+                                    <option value="負責">【負責】自律與承擔責任</option>
+                                    <option value="進化">【進化】成長與未來趨勢</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">獨創論點小標題：</label>
+                                <input type="text" id="custom-arg-title" placeholder="例如：能增進班級同學的互助合作" class="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-pink-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">論點說明與小組例子：</label>
+                            <textarea id="custom-arg-content" rows="2" placeholder="寫下為什麼這個觀點能支持你們這一方，加上生活中的例子會更有說服力喔！" class="w-full bg-white border border-pink-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-pink-500"></textarea>
+                        </div>
+                        <div id="custom-arg-feedback" class="hidden rounded-xl p-3 text-xs sm:text-sm"></div>
+                        <div class="flex items-center justify-end gap-2 flex-wrap">
+                            <button type="button" id="btn-check-custom-arg" onclick="checkAndPolishCustomArg()" class="text-xs sm:text-sm font-bold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
+                                🧠 AI 檢核邏輯並潤飾
+                            </button>
+                            <button type="button" onclick="addCustomArg()" class="text-xs sm:text-sm font-black bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-xl shadow-sm transition-colors cursor-pointer">
+                                ✅ 加入本場講稿
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 預判攻擊點區 -->
+                <div>
+                    <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                        <span>⚡ 秘密武器：預判對手弱點／殺手鐧（選填）</span>
+                    </h3>
+                    <div id="attacks-list" class="space-y-3">
+                        <!-- JS 動態填入攻擊點卡片 -->
+                    </div>
+                </div>
+
+                <!-- 生成講稿並開啟視窗按鈕 -->
+                <div class="mt-8 pt-5 border-t border-slate-100">
+                    <!-- 生成講稿通關檢核條件清單 -->
+                    <div id="unlock-checklist" class="mb-4 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm space-y-2.5">
+                        <div class="font-black text-slate-700 flex items-center justify-between flex-wrap gap-2">
+                            <span>🔓 生成講稿通關條件（完成以下 2 項即可解鎖）：</span>
+                            <span id="unlock-overall-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">尚有條件待完成</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div id="cond-args-item" class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 transition-colors">
+                                <span id="cond-args-icon" class="text-base">⬜</span>
+                                <span id="cond-args-text" class="font-bold text-slate-700">至少勾選 2 項論點（目前 0/2 項）</span>
+                            </div>
+                            <div id="cond-example-item" class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 transition-colors">
+                                <span id="cond-example-icon" class="text-base">⬜</span>
+                                <span id="cond-example-text" class="font-bold text-slate-700">已選論點中，至少提供 1 個自身例子（目前 0 個）</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="generate-btn" onclick="handleGenerateButtonClick(true)" class="w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white shadow-lg hover:shadow-xl transform active:scale-[0.99] transition-all flex items-center justify-center gap-3 cursor-pointer bg-teal-600 hover:bg-teal-700">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.707.293V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <span id="generate-btn-text">生成專屬一辯立論稿（開啟講稿視窗）</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ⚙️ 頁尾低調摺疊面板：系統狀態 / 模型分流紀錄與老師 API 設定 -->
+            <footer class="pt-2">
+                <details class="bg-white/80 rounded-2xl border border-slate-200/80 p-4 text-xs text-slate-600">
+                    <summary class="font-bold text-slate-500 hover:text-slate-800 cursor-pointer flex items-center justify-between select-none">
+                        <span>⚙️ 系統狀態、AI 模型分流紀錄與老師課堂 API 設定（點擊展開）</span>
+                        <span id="model-status-pill" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold">就緒</span>
+                    </summary>
+                    <div class="mt-4 space-y-4 border-t border-slate-100 pt-4">
+                        <!-- 老師自訂 API Key 入口 -->
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2">
+                            <div class="font-bold text-slate-800 flex items-center justify-between flex-wrap gap-2">
+                                <span>🔑 老師課堂 API Key 設定（僅存於本機瀏覽器，不外傳）</span>
+                                <span id="api-key-mode-badge" class="text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md">目前使用：系統預設金鑰</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">
+                                安全建議：若將網頁公開部署給全校使用，建議在 Google Cloud Console 設定「HTTP Referrer 網域限制」與「每日呼叫上限（Quota）」，或透過下方輸入老師專屬的課堂金鑰。
+                            </p>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="password" id="teacher-api-key-input" placeholder="貼上老師專屬 Gemini API Key（留空則使用預設）" class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-teal-500">
+                                <button type="button" onclick="saveTeacherApiKey()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-3.5 py-1.5 rounded-lg cursor-pointer">儲存金鑰</button>
+                                <button type="button" onclick="clearTeacherApiKey()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-3.5 py-1.5 rounded-lg cursor-pointer">恢復預設</button>
+                            </div>
+                        </div>
+
+                        <!-- 模型分流策略與即時呼叫紀錄 -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                                <div class="font-bold text-slate-800 mb-1.5">⚡ 省錢與高效模型分流策略</div>
+                                <ul class="space-y-1 text-[11px] text-slate-600">
+                                    <li>• <strong>一般引導提問（省錢極速）</strong>：<code>gemini-2.5-flash-lite</code> → <code>gemini-2.5-flash</code> → <code>gemini-3-flash-preview</code></li>
+                                    <li>• <strong>深度思考任務（檢核/潤飾/順稿/模擬質詢）</strong>：<code>gemini-3-flash-preview</code> → <code>gemini-2.5-flash</code> → <code>gemini-2.5-flash-lite</code></li>
+                                </ul>
+                            </div>
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                                <div class="font-bold text-slate-800 mb-1.5">📋 最近 AI 模型呼叫紀錄</div>
+                                <div id="model-log-list" class="max-h-24 overflow-y-auto space-y-1 text-[11px] font-mono text-slate-600">
+                                    <div class="text-slate-400">尚無 AI 呼叫紀錄</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </footer>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 底部浮動狀態列 (Sticky Action Bar，iPad 友善) -->
+    <!-- ========================================== -->
+    <div id="sticky-bar" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-4 py-2.5 no-print">
+        <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm flex-wrap">
+                <span class="font-bold text-slate-700">📌 已選 <strong id="sticky-arg-count" class="text-teal-600">0</strong> 論點</span>
+                <span class="text-slate-300 hidden sm:inline">|</span>
+                <span class="font-bold text-slate-700">✍️ <strong id="sticky-example-count" class="text-indigo-600">0</strong> 個小組實例</span>
+                <span class="text-slate-300 hidden sm:inline">|</span>
+                <span class="font-bold text-slate-700">📝 預估 <strong id="sticky-word-count" class="text-emerald-600">0</strong> 字</span>
+                <span id="sticky-badge" class="hidden md:inline-block text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🥉 銅牌</span>
+            </div>
+            <button type="button" id="sticky-gen-btn" onclick="handleGenerateButtonClick(true)" class="bg-teal-600 hover:bg-teal-700 text-white font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer shrink-0 flex items-center gap-1.5">
+                <span id="sticky-gen-btn-text">📄 生成講稿</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 獨立彈出視窗 (Modal)：專屬一辯立論稿呈現、提詞機與模擬質詢 -->
+    <!-- ========================================== -->
+    <div id="speech-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-2 sm:p-5 overflow-y-auto">
+        <div id="print-area" class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94vh] modal-animate">
+
+            <!-- 視窗頂部標題列 -->
+            <div id="editor-header" class="bg-teal-50 border-b border-teal-100 px-5 sm:px-7 py-4 flex items-center justify-between flex-wrap gap-3 transition-colors">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl no-print">🎤</span>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h2 class="font-black text-slate-800 text-lg sm:text-xl">專屬漢堡式一辯立論稿</h2>
+                            <span id="current-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-teal-600 text-white">正方｜理性務實型</span>
+                            <span id="modal-originality-badge" class="text-xs font-black px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 no-print">🥉 銅牌初階稿</span>
+                        </div>
+                        <p id="modal-topic-subtitle" class="text-xs text-slate-600 font-medium mt-0.5">辯題：午餐制度</p>
+                        <p id="modal-student-meta" class="text-xs text-slate-700 font-bold mt-0.5 hidden"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 no-print">
+                    <!-- 切換上台提詞機模式按鈕 -->
+                    <button type="button" id="toggle-teleprompter-btn" onclick="toggleTeleprompterMode()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer flex items-center gap-1.5">
+                        <span>👁️ 上台提詞機模式</span>
+                    </button>
+                    <!-- 關閉視窗按鈕 -->
+                    <button type="button" onclick="closeSpeechModal()" class="p-2 rounded-xl bg-white/80 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer" title="關閉視窗返回討論">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 提詞機專屬控制列（字體大小縮放 + 上台練習計時器） -->
+            <div id="teleprompter-toolbar" class="bg-slate-900 text-white px-5 sm:px-7 py-2.5 flex items-center justify-between flex-wrap gap-3 text-xs sm:text-sm no-print">
+                <!-- 上台練習計時器 -->
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="font-bold text-slate-300">⏱️ 上台練習計時：</span>
+                    <span id="timer-display" class="font-mono font-black text-lg bg-slate-800 px-3 py-0.5 rounded-lg border border-slate-700 text-emerald-400">00:00</span>
+                    <button type="button" id="timer-toggle-btn" onclick="toggleTimer()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-lg transition-colors cursor-pointer">▶ 開始計時</button>
+                    <button type="button" onclick="resetTimer()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold px-2.5 py-1 rounded-lg transition-colors cursor-pointer">↺ 重設</button>
+                </div>
+                <!-- 字體大小切換 -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-slate-300 font-bold mr-1">🔤 字體：</span>
+                    <button type="button" onclick="setEditorFontSize('sm')" id="font-btn-sm" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold cursor-pointer">小</button>
+                    <button type="button" onclick="setEditorFontSize('md')" id="font-btn-md" class="px-2.5 py-1 rounded-lg bg-teal-600 text-white font-bold cursor-pointer">中</button>
+                    <button type="button" onclick="setEditorFontSize('lg')" id="font-btn-lg" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold cursor-pointer">大</button>
+                </div>
+            </div>
+
+            <!-- 字數與朗讀時間檢核儀表板 -->
+            <div class="bg-slate-50 px-5 sm:px-7 py-2.5 border-b border-slate-200/80 flex items-center justify-between flex-wrap gap-2 text-xs sm:text-sm no-print">
+                <div class="flex items-center gap-3 sm:gap-4 flex-wrap">
+                    <div>
+                        <span class="text-slate-500">純講稿字數：</span>
+                        <span id="word-count" class="font-black text-xl text-teal-600">0</span>
+                        <span class="text-slate-500"> 字</span>
+                    </div>
+                    <div class="h-4 w-px bg-slate-300 hidden sm:block"></div>
+                    <div>
+                        <span class="text-slate-500">預估朗讀時間：</span>
+                        <span id="read-time" class="font-bold text-slate-800 text-base">0 分 0 秒</span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">（已排除標籤，每分鐘 180 字）</span>
+                    </div>
+                </div>
+                <span id="target-status" class="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full text-xs">
+                    ✅ 已達 200 字標準
+                </span>
+            </div>
+
+            <!-- 正向字數提醒橫幅 (低於 200 字時顯示) -->
+            <div id="word-warning" class="hidden bg-amber-50 border-b border-amber-200 px-5 sm:px-7 py-2.5 text-amber-800 text-xs sm:text-sm font-medium flex items-center gap-2.5 no-print">
+                <span class="text-lg">💡</span>
+                <span id="word-warning-text">目前字數還差一點就達標囉！試著多勾選一個論點或加入小組實例，讓說服力加倍！</span>
+            </div>
+
+            <!-- 可編輯講稿呈現區與 AI 進階工具 -->
+            <div id="speech-scroll-container" class="p-4 sm:p-6 flex-grow overflow-y-auto bg-white space-y-4">
+                <!-- 工具條：手動編輯提示、AI 全文順稿、復原、重新組稿 -->
+                <div class="flex items-center justify-between flex-wrap gap-2 no-print">
+                    <span class="text-xs text-slate-400">✍️ 可直接點擊講稿文字修改，系統會自動暫存並計算字數</span>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" id="btn-undo-speech" onclick="undoSpeechEdit()" class="hidden text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1.5 rounded-lg cursor-pointer">
+                            ↩️ 復原上一版
+                        </button>
+                        <button type="button" id="btn-ai-smooth" onclick="aiSmoothFullSpeech()" class="text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1">
+                            <span>✨ AI 全文順稿（更自然口語）</span>
+                        </button>
+                        <button type="button" onclick="requestRegenerateSpeech()" class="text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-1.5 rounded-lg cursor-pointer">
+                            🔄 依最新勾選重組
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 講稿編輯器本體 -->
+                <div id="speech-editor" contenteditable="true" oninput="onManualSpeechEdit()" data-placeholder="請點擊生成按鈕..." class="font-size-md min-h-[260px] p-5 sm:p-6 rounded-2xl border-2 border-slate-200/90 bg-slate-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-slate-800 space-y-5">
+                    <!-- JS 動態生成講稿 -->
+                </div>
+
+                <!-- ⚔️ AI 模擬對手質詢（1 題快問快答預演區） -->
+                <div class="bg-gradient-to-br from-orange-50/90 to-rose-50/70 border-2 border-orange-200/90 rounded-2xl p-4 sm:p-5 no-print">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div>
+                            <h3 class="font-black text-orange-950 text-sm sm:text-base flex items-center gap-1.5">
+                                <span>⚔️ 上台前實戰預演：AI 模擬對手質詢</span>
+                            </h3>
+                            <p class="text-xs text-orange-800/90 mt-0.5">讓 AI 扮演對方辯友，針對你們這份講稿提出 1 個最犀利的反問，先跟組員想好怎麼見招拆招！</p>
+                        </div>
+                        <button type="button" id="btn-mock-cross" onclick="runAiOpponentCrossExam()" class="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-xl shadow-sm transition-colors cursor-pointer shrink-0">
+                            🔥 挑戰對手犀利提問
+                        </button>
+                    </div>
+                    <div id="mock-cross-result" class="hidden mt-3.5 bg-white/95 rounded-xl p-4 border border-orange-200 space-y-2.5 text-sm">
+                        <!-- JS 動態填入模擬質詢結果 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 視窗底部操作按鈕列 -->
+            <div class="bg-slate-50 px-5 sm:px-7 py-3.5 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 no-print">
+                <button type="button" onclick="closeSpeechModal()" class="w-full sm:w-auto py-2.5 px-5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                    <span>⬅️ 返回修改討論</span>
+                </button>
+
+                <div class="w-full sm:w-auto flex flex-wrap sm:flex-nowrap items-center justify-end gap-2.5">
+                    <button type="button" onclick="copySpeech()" class="flex-1 sm:flex-initial py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-800 border-2 border-slate-300 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm">
+                        <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                        </svg>
+                        <span>一鍵複製講稿</span>
+                    </button>
+                    <button type="button" id="btn-download-img" onclick="downloadSpeechAsImage()" class="flex-1 sm:flex-initial py-2.5 px-5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <span>🖼️ 一鍵下載圖片</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="py-2.5 px-3.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-xl font-bold text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer" title="列印紙本講稿">
+                        <span>🖨️</span>
+                        <span class="hidden md:inline">列印</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 自訂溫柔確認視窗 (取代瀏覽器 confirm) -->
+    <!-- ========================================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4 modal-animate">
+            <div class="flex items-start gap-3">
+                <span id="confirm-icon" class="text-2xl">🤔</span>
+                <div>
+                    <h3 id="confirm-title" class="font-black text-slate-800 text-lg">確認操作</h3>
+                    <p id="confirm-message" class="text-sm text-slate-600 mt-1 leading-relaxed">確定要執行這個操作嗎？</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" id="confirm-cancel-btn" onclick="closeConfirmModal(true)" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">先不要</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer shadow-sm">確定執行</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. Gemini API 省錢分流與多模型自動備援設定
+        // ==========================================
+        const DEFAULT_GEMINI_API_KEY = "AIzaSyBFXrrslmHh-JCClJ7OuEsrpddPFxD4S-Q";
+        const STORAGE_KEY_STATE = "debate_workshop_v3_state";
+        const STORAGE_KEY_API = "debate_workshop_teacher_apikey";
+
+        // 依任務需求精準分流，兼顧最新推理能力與最低成本：
+        // 1. 一般思考提問：優先使用最經濟、速度最快的 gemini-2.5-flash-lite
+        const GENERAL_MODELS = [
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-3-flash-preview"
+        ];
+        // 2. 深度思考任務（答非所問檢核潤飾、全文順稿、模擬對手質詢）：優先使用最新推理模型
+        const THINKING_MODELS = [
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
+        ];
+
+        let modelLogs = [];
+
+        function getActiveApiKey() {
+            try {
+                const customKey = localStorage.getItem(STORAGE_KEY_API);
+                if (customKey && customKey.trim().length > 10) return customKey.trim();
+            } catch (e) {}
+            return DEFAULT_GEMINI_API_KEY;
+        }
+
+        function syncTeacherApiKeyUI() {
+            const badge = document.getElementById('api-key-mode-badge');
+            const input = document.getElementById('teacher-api-key-input');
+            let customKey = '';
+            try {
+                customKey = localStorage.getItem(STORAGE_KEY_API) || '';
+            } catch (e) {}
+
+            if (badge) {
+                if (customKey.trim().length > 10) {
+                    badge.textContent = '目前使用：老師自訂金鑰（本機）';
+                    badge.className = 'text-[11px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md font-bold';
+                } else {
+                    badge.textContent = '目前使用：系統預設金鑰';
+                    badge.className = 'text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md';
+                }
+            }
+            if (input) {
+                input.value = customKey;
+            }
+        }
+
+        function saveTeacherApiKey() {
+            const input = document.getElementById('teacher-api-key-input');
+            const val = (input?.value || '').trim();
+            try {
+                if (val.length > 10) {
+                    localStorage.setItem(STORAGE_KEY_API, val);
+                    showToast('🔑 已儲存老師專屬 API Key（僅存於本機瀏覽器）！');
+                } else {
+                    localStorage.removeItem(STORAGE_KEY_API);
+                    showToast('🔑 已清除自訂金鑰，改用系統預設金鑰。');
+                }
+            } catch (e) {
+                showToast('⚠️ 瀏覽器目前不允許寫入暫存，請確認未開啟無痕封鎖。');
+            }
+            syncTeacherApiKeyUI();
+        }
+
+        function clearTeacherApiKey() {
+            try {
+                localStorage.removeItem(STORAGE_KEY_API);
+            } catch (e) {}
+            syncTeacherApiKeyUI();
+            showToast('🔑 已恢復使用系統預設金鑰！');
+        }
+
+        function recordModelLog(taskLabel, modelName, statusText, isError = false) {
+            const now = new Date();
+            const timeStr = now.toTimeString().slice(0, 8);
+            modelLogs.unshift({ timeStr, taskLabel, modelName, statusText, isError });
+            if (modelLogs.length > 15) modelLogs.pop();
+
+            const listEl = document.getElementById('model-log-list');
+            const pillEl = document.getElementById('model-status-pill');
+            if (listEl) {
+                listEl.innerHTML = modelLogs.map(log => `
+                    <div class="${log.isError ? 'text-rose-600' : 'text-slate-700'}">
+                        [${log.timeStr}] ${escapeHtml(log.taskLabel)} → <strong>${escapeHtml(log.modelName)}</strong> (${escapeHtml(log.statusText)})
+                    </div>
+                `).join('');
+            }
+            if (pillEl) {
+                pillEl.textContent = isError ? '部分模型曾備援' : `最近使用：${modelName}`;
+                pillEl.className = isError
+                    ? 'bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full font-bold'
+                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold';
+            }
+        }
+
+        /**
+         * 支援 AbortSignal 的延遲等待工具，確保逾時後立即中斷重試
+         */
+        function abortableDelay(ms, signal) {
+            return new Promise((resolve, reject) => {
+                if (signal?.aborted) {
+                    const err = new Error('Timeout');
+                    err.name = 'AbortError';
+                    err.isTimeout = true;
+                    return reject(err);
+                }
+                const timer = setTimeout(() => {
+                    signal?.removeEventListener('abort', onAbort);
+                    resolve();
+                }, ms);
+                function onAbort() {
+                    clearTimeout(timer);
+                    const err = new Error('Timeout');
+                    err.name = 'AbortError';
+                    err.isTimeout = true;
+                    reject(err);
+                }
+                signal?.addEventListener('abort', onAbort, { once: true });
+            });
+        }
+
+        /**
+         * 呼叫 Gemini API（支援省錢分流、思考推理、JSON Schema、逾時中斷與多模型自動備援）
+         */
+        async function callGeminiWithFallback(promptText, systemInstruction, options = {}) {
+            const { useThinking = false, responseSchema = null, taskLabel = 'AI 助理', maxOutputTokens = null, signal = null } = options;
+            const modelList = useThinking ? THINKING_MODELS : GENERAL_MODELS;
+            const apiKey = getActiveApiKey();
+
+            for (let mIdx = 0; mIdx < modelList.length; mIdx++) {
+                if (signal?.aborted) {
+                    const abortErr = new Error('Timeout');
+                    abortErr.name = 'AbortError';
+                    abortErr.isTimeout = true;
+                    throw abortErr;
+                }
+
+                const modelName = modelList[mIdx];
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+                const generationConfig = {
+                    temperature: useThinking ? 0.4 : 0.7,
+                    maxOutputTokens: maxOutputTokens || (useThinking ? 2048 : 512)
+                };
+
+                if (responseSchema) {
+                    generationConfig.responseMimeType = "application/json";
+                    generationConfig.responseSchema = responseSchema;
+                }
+
+                // 針對支援思考推理的旗艦 / 標準模型配置思考預算（lite 版預設不帶 thinkingConfig 以免不支援）
+                if (useThinking && !modelName.includes("lite") && (modelName.includes("2.5") || modelName.includes("3"))) {
+                    generationConfig.thinkingConfig = {
+                        thinkingBudget: 1024
+                    };
+                }
+
+                const payload = {
+                    contents: [{ parts: [{ text: promptText }] }],
+                    systemInstruction: {
+                        parts: [{ text: systemInstruction }]
+                    },
+                    generationConfig
+                };
+
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    if (signal?.aborted) {
+                        const abortErr = new Error('Timeout');
+                        abortErr.name = 'AbortError';
+                        abortErr.isTimeout = true;
+                        throw abortErr;
+                    }
+
+                    try {
+                        const fetchOptions = {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        };
+                        if (signal) fetchOptions.signal = signal;
+
+                        const response = await fetch(apiUrl, fetchOptions);
+
+                        if (response.ok) {
+                            const data = await response.json();
+                            const parts = data?.candidates?.[0]?.content?.parts || [];
+                            // 跳過 thought 思考過程區塊，只取出最終實際回覆文字
+                            const textPart = parts.find(p => p.text !== undefined && !p.thought) || parts[parts.length - 1];
+                            const reply = textPart?.text;
+                            if (reply && reply.trim().length > 0) {
+                                recordModelLog(taskLabel, modelName, '成功', false);
+                                return reply.trim();
+                            }
+                        } else if (response.status === 429 || response.status >= 500) {
+                            recordModelLog(taskLabel, modelName, `HTTP ${response.status} 重試/備援`, true);
+                            await abortableDelay(600 * Math.pow(2, attempt), signal);
+                            continue;
+                        } else {
+                            if (generationConfig.thinkingConfig) {
+                                delete generationConfig.thinkingConfig;
+                                continue;
+                            }
+                            recordModelLog(taskLabel, modelName, `HTTP ${response.status} 切換備援`, true);
+                            break;
+                        }
+                    } catch (err) {
+                        if (err?.name === 'AbortError' || err?.isTimeout || signal?.aborted) {
+                            recordModelLog(taskLabel, modelName, '超過 10 秒逾時中斷', true);
+                            const timeoutErr = new Error('Timeout');
+                            timeoutErr.name = 'AbortError';
+                            timeoutErr.isTimeout = true;
+                            throw timeoutErr;
+                        }
+                        recordModelLog(taskLabel, modelName, '連線異常重試', true);
+                        await abortableDelay(500 * Math.pow(2, attempt), signal);
+                    }
+                }
+            }
+            throw new Error("所有備援模型目前皆忙線中，請稍後再試。");
+        }
+
+        // ==========================================
+        // 1. 完整資料庫：5 種一辯發言風格模板
+        // ==========================================
+        const SPEECH_STYLES = [
+            {
+                id: 'pragmatic',
+                name: '理性務實型',
+                icon: '📊',
+                desc: '條理分明、就事論事，用邏輯與實際效益說服全場。',
+                opening: (topicTitle, sideLabel, positionText) =>
+                    `主席、評審、對方辯友以及現場各位同學，大家好！針對今天「${topicTitle}」的討論，我方${sideLabel}堅定主張「${positionText}」。我們討論校園制度，必須回歸現實面與實際效益，用最理性、務實的角度來檢視什麼才是對國中生最有利的選擇。`,
+                transitions: ['首先，從實際執行的層面來看，', '其次，我們更應該考量到，', '此外，不可忽略的關鍵在於，', '更進一步來說，'],
+                attackIntro: '針對對方可能提出的擔憂，我方也要在這裡直接點出盲點：',
+                closing: (positionText) =>
+                    `綜上所述，無論從解決現況問題或長遠效益來看，「${positionText}」都是最務實且雙贏的決定。請大家支持我方立場，謝謝大家！`
+            },
+            {
+                id: 'empathetic',
+                name: '溫暖共情型',
+                icon: '🤝',
+                desc: '從同學日常感受出發，溫柔卻堅定地引起大家共鳴。',
+                opening: (topicTitle, sideLabel, positionText) =>
+                    `主席、評審、各位親愛的同學，大家好！每天我們在學校度過將近九個小時，校園制度與我們每個人的心情與成長息息相關。針對「${topicTitle}」，我方${sideLabel}真心認為應該「${positionText}」，因為只有真正傾聽學生的需求，校園才會成為讓我們安心成長的地方。`,
+                transitions: ['大家不妨回想一下我們的日常，', '同時，站在體貼彼此的立場上，', '更重要的是，當我們願意多一份信任，', '不僅如此，這也能讓我們感受到，'],
+                attackIntro: '或許對方會因為害怕出錯而想限制我們，但我想請大家思考：',
+                closing: (positionText) =>
+                    `各位同學，好的制度不是冷冰冰的規定，而是能陪伴我們變好的力量。讓我們一起選擇「${positionText}」，打造更有溫度的校園生活，謝謝大家！`
+            },
+            {
+                id: 'future',
+                name: '未來趨勢型',
+                icon: '🚀',
+                desc: '放眼高中大學與未來社會，強調培養帶得走的能力。',
+                opening: (topicTitle, sideLabel, positionText) =>
+                    `主席、評審、對方辯友，大家好！教育的目的不只是為了應付眼前的國中三年，更是為了幫我們裝備迎向未來的能力。面對「${topicTitle}」這個議題，我方${sideLabel}明確主張「${positionText}」，因為這正是順應時代趨勢、培養未來競爭力的關鍵一步。`,
+                transitions: ['放眼未來的學習與生活環境，', '再者，為了培養我們自主升級的能力，', '從長遠的成長軌跡來觀察，', '除此之外，提前接軌社會規範也是重要一環，'],
+                attackIntro: '如果我們只停留在過去的舊思維，將會忽略一個重要事實：',
+                closing: (positionText) =>
+                    `時代正在快速進化，我們的校園生活也應該跟著進步。選擇「${positionText}」，就是選擇為我們的未來投資。懇請大家支持我方，謝謝！`
+            },
+            {
+                id: 'breakthrough',
+                name: '現實破局型',
+                icon: '⚡',
+                desc: '直指現行制度的痛點與無奈，提出大刀闊斧的改變方案。',
+                opening: (topicTitle, sideLabel, positionText) =>
+                    `主席、評審、各位同學，大家好！面對問題，假裝看不見並不會讓問題消失。今天討論「${topicTitle}」，我方${sideLabel}之所以強烈主張「${positionText}」，正是因為我們必須正視現場最真實的痛點，打破僵化的現狀，提出真正能解決問題的解方！`,
+                transitions: ['我們必須坦白面對一個現實：', '與其讓問題在檯面下不斷發生，不如我們看到：', '想要真正打破目前的困境，關鍵就在於：', '再加上實際運作上的種種限制，'],
+                attackIntro: '對方或許認為維持現狀最安全，但現實情況卻恰恰相反：',
+                closing: (positionText) =>
+                    `改變需要勇氣，但停滯不前只會讓問題持續惡化。唯有支持「${positionText}」，我們才能真正走出困境、開創新局。謝謝大家！`
+            },
+            {
+                id: 'confident',
+                name: '自信自律型',
+                icon: '🦁',
+                desc: '展現國中生的成熟與擔當，證明我們有能力為自己負責。',
+                opening: (topicTitle, sideLabel, positionText) =>
+                    `主席、評審、對方辯友，大家好！我們已經是國中生了，不再是需要事事被替我們做決定的小學生。針對「${topicTitle}」，我方${sideLabel}充滿信心地主張「${positionText}」，因為我們相信，真正的成長來自於信任與自律，我們絕對有能力為自己的選擇負起責任！`,
+                transitions: ['作為一個正在學習獨立的國中生，', '當制度給予我們應有的空間與尊重時，', '我們也必須展現出應有的成熟與擔當，', '事實上，透過明確的規範與自我要求，'],
+                attackIntro: '針對對方可能質疑國中生自制力不足的說法，我方要嚴正回應：',
+                closing: (positionText) =>
+                    `請給國中生一個證明自己成熟與自律的機會！支持「${positionText}」，讓我們用行動展現負責的態度，謝謝各位！`
+            }
+        ];
+
+        // ==========================================
+        // 2. 完整資料庫：6 大生活辯題正反方資料 (含預設思考引導題)
+        // ==========================================
+        const DEBATE_TOPICS = [
+            {
+                id: 'lunch',
+                title: '午餐制度：全面開放外食 vs 維持學校營養午餐',
+                pro: {
+                    position: '全面開放外食',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '符合個人口味與食量，大幅減少廚餘浪費',
+                            content: '每個同學的食量與飲食偏好不同，學校團膳常因菜色不合胃口導致大量剩食。開放外食讓大家依需求購買，吃多少買多少，最務實也最環保。',
+                            guidingQuestion: '觀察看看你們班上週的廚餘桶，哪幾道菜剩最多？同學沒吃飽時下午上課有什麼反應？試著把這個畫面寫下來！'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '學習預算分配與健康管理，為自己的飲食負責',
+                            content: '在國中階段練習在有限的午餐費內挑選營養均衡的食物，正是培養生活自理與健康管理能力的最佳機會，讓學生學會為自己的身體負責。',
+                            guidingQuestion: '如果一天只有 80 元午餐預算，你和組員會怎麼搭配主食與蔬果？這個挑選過程能教會我們什麼？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '導入多元選擇與數位訂餐管理，升級校園生活品質',
+                            content: '搭配班級團購或合格外送平台管理，不僅能提升午餐滿意度，讓下午上課更有精神，也是校園制度與時俱進的表現。',
+                            guidingQuestion: '想想看，如果班級幹部用表單統計大家想訂的便當，只要花幾分鐘就能完成？這跟我們平時處理班務有什麼相似之處？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '解決過敏原與特殊飲食需求，照顧每位同學',
+                            content: '部分同學有食物過敏、宗教飲食限制或正值發育期需要額外補充蛋白質，開放外食能精準滿足個別化需求，免去每天挑菜的困擾。',
+                            guidingQuestion: '班上有沒有同學因為吃素、對海鮮過敏或正在練校隊，每天營養午餐都吃不飽？舉出他們的真實困擾吧！'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「外食不健康」',
+                            content: '對方可能會說學生外食只會買炸雞或手搖飲，但學校完全可以訂定「健康外食白名單」或禁止含糖飲料進校，用智慧管理取代全面禁止，而不是把學生當成完全不會判斷的小孩。'
+                        },
+                        {
+                            title: '預判攻擊點二：反駁「校門口領餐會大亂」',
+                            content: '針對交通與領餐混亂的擔憂，只要採取「班級統一時段訂購、定點置物架領取」的制度，就能井然有序，根本不會影響校園安全與午休時間。'
+                        }
+                    ]
+                },
+                con: {
+                    position: '維持學校營養午餐',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '營養師專業把關，經濟實惠且均衡成長',
+                            content: '國中生正值青春期發育關鍵，學校營養午餐由專業營養師設計三菜一湯，每天只需銅板價就能攝取足夠蔬果與蛋白質，這是外食難以達到的高性價比。',
+                            guidingQuestion: '去學校附近的便當店買一個有肉、有菜又有湯的便當要多少錢？跟學校午餐一餐的價格比起來差了多少？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '食安來源透明可追蹤，守護全校師生健康',
+                            content: '學校團膳受到衛生局與教育處嚴格稽查，食材皆有「三章一Q」認證。維持統一供餐，是學校與社會對青少年食品安全最負責任的把關。',
+                            guidingQuestion: '如果同學自己訂外送吃到肚子痛，找不到店家負責怎麼辦？學校廚房的食材登錄制度又是怎麼保護我們的？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '結合食農教育與環保減塑，落實永續公民素養',
+                            content: '使用可重複清洗的餐具，每天為地球省下數百個一次性餐盒與塑膠袋。透過團膳落實減碳環保與惜食教育，才是真正具備永續視野的進步校園。',
+                            guidingQuestion: '如果全班 30 個人每天都買外食，中午教室的垃圾桶會多出多少個紙餐盒和塑膠袋？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '節省午間寶貴時間，確保充足午休與下午學習效率',
+                            content: '中午時間僅有短短一小時，統一由廚房送餐到班，同學不必花時間排隊等外送或處理廚餘垃圾，能擁有完整舒適的午休品質。',
+                            guidingQuestion: '從 12:00 下課到 12:35 午休，扣除打飯、吃飯和刷牙，如果還要走到校門口拿外送，時間夠用嗎？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「團膳不好吃才剩食」',
+                            content: '對方可能抱怨團膳菜色單調，但解決方式應該是透過「午餐滿意度調查」與「班級菜單許願池」來優化團膳品質，而不是直接放棄營養把關、放任高油高鹽的外食進入校園。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「經濟差距與攀比心理」',
+                            content: '一旦全面開放外食，同學之間很容易出現高價餐點的比較心理，甚至造成家庭經濟負擔不均；統一營養午餐則讓每位同學在餐桌上享有最平等、溫暖的照顧。'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'uniform',
+                title: '服裝儀容：全面開放便服 vs 維持統一制服/運動服',
+                pro: {
+                    position: '全面開放便服',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '順應天氣變化與個人體感，穿得舒適才能專心學習',
+                            content: '台灣天氣變化大，統一換季常導致「冷得發抖或熱到流汗」。開放便服讓同學依當天氣溫與活動量自由搭配，身體舒適了，上課專注度自然提升。',
+                            guidingQuestion: '回想一下最近早晚溫差大的日子，穿統一校服有沒有讓你覺得太冷或太熱，甚至影響到上課專心度？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '培養美感與場合穿搭禮儀，為個人形象負責',
+                            content: '穿衣服是生活美學的展現，開放便服能讓國中生在安全校園中學習「什麼場合穿什麼衣服」，建立得體穿搭的自我管理與責任感。',
+                            guidingQuestion: '如果上體育課或做實驗時穿便服，你會怎麼挑選合適的衣服與鞋子？這是不是一種對自己安全負責的練習？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '尊重多元個性與身體自主權，接軌現代民主校園',
+                            content: '教育部早已放寬服儀規範，全面開放便服能打破性別刻板印象，鼓勵學生展現自信與獨特風格，讓校園文化朝向尊重與多元進化。',
+                            guidingQuestion: '班上同學是不是每個人都有自己喜歡的顏色與風格？穿上讓自己有自信的衣服，心情上會有什麼不一樣？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '省去額外購買多套校服的費用，直接穿日常衣物最省錢',
+                            content: '國中生發育快，制服與運動服常常穿一年就太小。直接穿著家裡既有的便服上學，反而能減少家長重複購置校服的額外開銷。',
+                            guidingQuestion: '算算看你們組員裡，有幾個人從國一到國三因為長高而重買過制服或運動服？花了多少錢？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「穿便服會互相攀比名牌」',
+                            content: '對方一定會擔心同學互相比較名牌服飾，但攀比心態不會因為穿上制服就消失，大家還是會比鞋子、比書包。透過班級生活討論建立正確價值觀，遠比用制服掩蓋問題更有教育意義。'
+                        },
+                        {
+                            title: '預判攻擊點二：反駁「校外人士混入難辨識」',
+                            content: '針對校園安全疑慮，現在許多學校採取「配戴學生證掛牌」或「電子刷卡進校門」，既能精準辨識身分，又不必犧牲學生每天穿衣的自由。'
+                        }
+                    ]
+                },
+                con: {
+                    position: '維持統一制服/運動服',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '早上起床不用煩惱穿搭，節省寶貴時間與家長治裝費',
+                            content: '國中生早上分秒必爭，統一服裝讓我們起床套上就能出門，省下每天挑衣服的時間與精力；同時一套校服耐穿又平價，大幅減輕家庭購買多套便服的經濟壓力。',
+                            guidingQuestion: '假設明天要穿便服上學，你今天晚上或明天早上大概要多花幾分鐘想「要穿什麼」？會不會因此差點遲到？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '建立學生身分認同與榮譽感，規範校外言行舉止',
+                            content: '穿上校服代表著學校的集體榮譽，能提醒我們在上下學途中注意交通規則與禮貌，展現對自己與學校團隊負責任的態度。',
+                            guidingQuestion: '當你穿著印有校名的運動服走在路上或搭公車時，會不會特別提醒自己要守規矩、禮讓座位？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '消除外貌焦慮與物質攀比，營造專注學習的純粹環境',
+                            content: '在青春期最容易在意他人眼光的階段，統一服裝抹平了家庭貧富的視覺差距，讓同學把焦點放在品格與才華的自我進化，而不是外表的物質競爭。',
+                            guidingQuestion: '在便服日或校外教學時，大家是不是常會討論「誰穿哪個牌子的衣服或潮鞋」？如果每天都這樣會有什麼壓力？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '一眼辨識校園成員，構築最直接的校園安全防護網',
+                            content: '在上下學人潮眾多或校內活動時，統一的制服與運動服能讓師長與警衛在第一秒辨識出校外人士，為全校師生提供最即時的安全保障。',
+                            guidingQuestion: '全校有好幾百人，如果大家都穿便服，警衛伯伯要怎麼在第一時間發現有陌生人走進校園？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「穿校服不能展現個性」',
+                            content: '對方認為穿便服才能展現個性，但真正的個性來自我們的思想、談吐與專長，而不是靠衣服品牌來定義；況且現在學校多已允許制服與運動服混搭，已兼顧了彈性與舒適。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「隱形的同儕排擠風險」',
+                            content: '一旦開放便服，穿搭不夠流行或家境樸素的同學，很容易在無形中承受同儕壓力甚至被貼標籤，維持統一服裝正是保護每一位同學免於外貌焦慮的溫柔屏障。'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'seating',
+                title: '座位安排：學生自主選位 vs 老師統一安排',
+                pro: {
+                    position: '學生自主選位',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '依照視力、身高與學習習慣選位，上課效率最高',
+                            content: '每個人最清楚自己的視力狀況、慣用手以及需要安靜還是互助的環境。讓學生自主選位，能精準滿足學習需求，減少事後頻頻向老師反映看不清楚的困擾。',
+                            guidingQuestion: '你們組員裡有沒有人特別怕冷氣風口、或是有輕微散光需要坐特定角度？如果能自己選位，會挑哪裡？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '學習溝通協調與自我約束，為自己的選擇負責',
+                            content: '想坐在一起的好朋友，必須共同約定「上課不聊天、成績與秩序不退步」。這種為了保住座位而展現的自律，正是培養學生為自己選擇負責的最佳實踐。',
+                            guidingQuestion: '如果老師答應讓你跟好朋友坐一起，但條件是「被記兩次講話就拆散」，你們會怎麼互相提醒守規矩？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '建立同儕學習夥伴關係，促進課堂主動討論風氣',
+                            content: '與契合的學習夥伴比鄰而坐，遇到不會的題目能立刻小聲請教、互相督促交作業，將教室從被動聽講轉化為主動共學的進化空間。',
+                            guidingQuestion: '回想一下，當你跟默契好的同學同組討論或寫習作時，解題速度與討論熱度是不是比平常高很多？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '營造安心愉快的教室氛圍，降低人際摩擦與壓力',
+                            content: '國中階段人際關係敏感，自主選位能避免將有心結的同學硬湊在一起，讓大家在心情穩定、有安全感的環境下專心衝刺課業。',
+                            guidingQuestion: '如果剛好被排到跟不熟甚至有誤會的同學坐隔壁，整整一個月的心情與上課專注度會受到什麼影響？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「好朋友坐一起只會聊天」',
+                            content: '對方一定會質疑好朋友坐一起會吵鬧，但我們可以訂立「兩週觀察期機制」：只要某組上課分心影響秩序，就必須接受調整。用契約精神管理，既給予自由又守住紀律。'
+                        },
+                        {
+                            title: '預判攻擊點二：反駁「會出現小團體排擠」',
+                            content: '針對落單同學的擔憂，我們可以採用「先抽籤分組、組內自主選位」或「每個月輪換一次」的彈性機制，既能促進全班交流，又保留了學生的選擇權。'
+                        }
+                    ]
+                },
+                con: {
+                    position: '老師統一安排',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '全盤考量視力、身高與秩序，達到最公平的資源分配',
+                            content: '教室前排與中間黃金座位有限，由導師依據視力檢查結果、身高比例與各科學習需求進行專業調配，才能確保每位同學都享有最公平的聽課視野。',
+                            guidingQuestion: '如果開放大家搶位子，結果個子高的同學全搶走中間前排，那後排個子小的同學黑板該怎麼看？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '避免落單尷尬與小團體對立，守護班級團結向心力',
+                            content: '如果讓學生自由選位，人緣較內向的同學容易面臨「沒人想跟我坐」的受傷時刻。老師統一排位能溫柔化解人際焦慮，是對全班每一位成員負責任的表現。',
+                            guidingQuestion: '想像一下，如果自由找人配對時，最後剩下兩位同學沒人選，那種場面會不會讓人覺得很尷尬受傷？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '打破社交舒適圈，培養與不同特質同學合作的未來力',
+                            content: '出社會後我們無法永遠只跟好朋友共事。透過老師定期輪調座位，讓我們有機會認識全班不同性格的同學，學會傾聽與包容，這才是社交能力的真正進化。',
+                            guidingQuestion: '你現在班上的好朋友裡，有沒有人是當初因為「老師排座位坐隔壁」才變熟的？分享一下那個經驗！'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '維持最佳課堂專注度，減少私下聊天干擾教學進度',
+                            content: '老師最了解哪些同學湊在一起容易分心，透過專業的座位配置（如強弱科互助搭配），能有效穩定課堂秩序，讓全班在有限的 45 分鐘內獲得最大學習收穫。',
+                            guidingQuestion: '考前衝刺週時，你是比較希望坐在「安靜專心」的同學旁邊，還是容易找你聊天的死黨旁邊？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「老師排位不顧學生意願」',
+                            content: '對方可能會說老師排位太專制，但現在導師在排位前都會先調查「特殊需求小紙條」（如怕冷氣吹、視力不良），在兼顧個別需求與全班公平之間取得最專業的平衡。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「好朋友坐一起的雙輸局面」',
+                            content: '許多同學以為跟好朋友坐一起會互相督促，但現實往往是兩個人一起分心聊天、雙雙被記點，最後連友誼都受影響；由老師適度隔開，反而是在保護大家的成績與友情。'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'phone',
+                title: '手機管理：全面集中保管 vs 開放下課自由使用',
+                pro: {
+                    position: '全面集中保管',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '徹底隔絕通知干擾，保護視力並提升課堂專注力',
+                            content: '手機只要在身邊，震動與訊息就會不斷分散注意力。上學期間統一交由手機櫃保管，能讓大腦真正休息、保護青春期視力，讓每堂課都發揮最高學習效率。',
+                            guidingQuestion: '回想你在家寫功課時，如果手機放在桌上一直跳出訊息通知，你平均幾分鐘會忍不住拿起來看一次？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '降低遺失、損壞與網路霸凌風險，打造安全校園',
+                            content: '一支手機動輒上萬元，集中上鎖保管能避免體育課或午休時遺失爭議；同時也能杜絕下課偷拍、隨意上傳社群造成的網路霸凌，是對全體同學最負責任的保護。',
+                            guidingQuestion: '上體育課全班都要去操場時，如果手機放在各自書包裡沒有上鎖，大家心裡會不會擔心不見或被誤拿？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '找回面對面真實互動，讓下課十分鐘充滿溫度與活力',
+                            content: '把手機交出去後，下課時間大家會走出教室打球、聊天、分享趣事，而不是各自低頭滑螢幕。培養真實的人際溫度與溝通力，才是對抗科技成癮的自我進化。',
+                            guidingQuestion: '比較一下「全班各自低頭滑手機的下課」和「大家聚在一起聊天打鬧的下課」，哪一種讓你覺得感情更好？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '緊急聯絡管道暢通無阻，家長隨時都能找到人',
+                            content: '學校學務處與導師辦公室皆設有電話，若家中真有緊急事務，家長透過學校聯繫比打給上課關機的學生更即時可靠，完全不影響安全聯絡。',
+                            guidingQuestion: '如果上課中家裡真的有急事，打電話到學務處請老師轉達，是不是比打給開靜音的個人手機更快找到人？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「剝奪學生練習自律的機會」',
+                            content: '對方可能會說要讓學生自己管好手機，但連成年人都常滑手機滑到忘我，何況是還在發展自制力的國中生？白天在校專心學習、放學回家再練習管理手機時間，才是最務實的分工。'
+                        },
+                        {
+                            title: '預判攻擊點二：反駁「下課需要用手機查資料」',
+                            content: '針對學習查詢需求，現在班班有大屏、學校也有平板車可供教學借用，完全不需要透過個人手機的娛樂通訊軟體來查資料。'
+                        }
+                    ]
+                },
+                con: {
+                    position: '開放下課自由使用',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '方便查詢課業資訊與聯繫家長，符合現代生活需求',
+                            content: '下課時間同學常需要查詢競賽資訊、確認社團通知，或是與家長聯繫放學接送時間。開放下課使用手機，能讓生活與學習資訊的傳遞更即時有效率。',
+                            guidingQuestion: '放學前如果突然下雨或社團臨時改時間，能用手機在聯絡簿時間快速傳訊息跟爸媽說一聲，是不是方便很多？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '在真實情境中練習時間管理與數位自律，為行為負責',
+                            content: '手機是一輩子都會陪伴我們的工具，在校園裡透過「上課關機、下課可用」的明確規則，讓國中生在師長引導下練習自我克制與數位禮儀，才能真正學會為自己負責。',
+                            guidingQuestion: '如果國中三年都靠學校鎖起來才不滑手機，那到了完全不管手機的高中或大學，我們會不會反而更難控制自己？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '善用數位工具輔助自主學習，培養未來數位公民素養',
+                            content: '現代手機內建單字卡、行事曆與學習 App，下課十分鐘就能背幾個單字或記錄作業。將手機視為隨身學習助手，正是跟上數位時代進化的表現。',
+                            guidingQuestion: '除了玩遊戲和看短影音，你或組員平時會用手機的哪些功能來查英文單字、算數學或記錄考試日程？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '避免集中保管造成的刮傷損壞爭議與排隊時間浪費',
+                            content: '每天早自習與放學全班排隊交收手機，不僅耗費寶貴時間，手機堆疊在箱子裡也容易發生碰撞刮傷、拿錯手機等糾紛，由個人隨身妥善保管反而更單純。',
+                            guidingQuestion: '觀察看看每天早自習和放學前，全班排隊交手機、發手機大概要花掉幾分鐘？有沒有發生過拿錯手機的狀況？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「開放下課就會整天打手遊」',
+                            content: '對方可能擔心下課變成手遊時間，但只要訂定「違反上課禁令即沒收一週」的嚴格紅線，並禁止在走廊邊走邊滑，就能兼顧下課適度放鬆與上課紀律。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「強制保管反而引發偷藏與對立」',
+                            content: '一味全面禁止往往導致部分同學帶「備用機」敷衍了事，甚至引發師生搜查的信任危機；唯有給予適度開放與明確罰則，才能建立健康的校園信任感。'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'ai',
+                title: 'AI 作業：開放使用 AI 工具 vs 全面禁止使用 AI 工具',
+                pro: {
+                    position: '開放使用 AI 工具',
+                    coreArgs: [
+                        {
+                            pillar: '進化',
+                            title: 'AI 是未來必備工作技能，越早學會提問與駕馭越有競爭力',
+                            content: '人工智慧已經全面改變世界，未來職場不會淘汰會用 AI 的人，而是淘汰不會用 AI 的人。在國中階段教導如何精準下指令（Prompt），正是幫我們裝備迎向未來的關鍵能力。',
+                            guidingQuestion: '當你問 AI 問題時，隨便問跟把條件寫清楚，AI 給的答案差多少？學會「問對問題」對我們未來有什麼幫助？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '如同 24 小時隨身家教，針對弱點提供個人化解答',
+                            content: '晚上寫作業卡關時，AI 能即時拆解數學步驟、潤飾英文文法或提供報告靈感，讓每個學生都能享有高品質的個別化輔導，大幅提升自主學習效率。',
+                            guidingQuestion: '晚上 10 點寫作業遇到不會的題目、家裡又沒人可以問的時候，如果能請 AI 一步步解釋觀念給你聽，感覺如何？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '學習查證真偽與標註來源，培養嚴謹的學術誠信與思辨力',
+                            content: '開放使用不等於直接複製貼上！透過要求學生「附上與 AI 的對話紀錄」並「查證 AI 是否有胡說八道」，能訓練我們不盲從科技、為自己產出的內容負起最終責任。',
+                            guidingQuestion: '你有沒有遇過 AI 給出錯誤答案的時候？如果我們在作業最後附上「查證心得」，是不是就能證明自己有動腦思考？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '節省繁瑣資料蒐集時間，把精力專注於高層次創造與思考',
+                            content: '讓 AI 協助整理基礎資料與大綱，同學就能把寶貴的時間用來發想創意、設計簡報與小組深度討論，讓作業品質達到前所未有的高度。',
+                            guidingQuestion: '做分組報告時，如果請 AI 先幫忙整理資料大綱，組員就能省下時間去設計更棒的海報或上台演練，這樣是不是更有效率？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「用 AI 會讓人變懶、不會思考」',
+                            content: '對方一定會擔心學生直接叫 AI 代寫作業，但就像當年計算機與 Google 搜尋剛出現時一樣，問題不在工具，而在於我們怎麼設計作業——只要要求學生寫出「個人反思與修正歷程」，AI 就會成為思考的催化劑而非替代品。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「全面禁止根本抓不勝抓」',
+                            content: '在家寫作業時，老師根本無法百分之百監控學生是否使用 AI；與其訂出一個執行不了的禁令、逼學生偷偷使用，不如大方納入課程引導正確用法！'
+                        }
+                    ]
+                },
+                con: {
+                    position: '全面禁止使用 AI 工具',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '國中是打好基礎思維的黃金期，必須親自練好基本功',
+                            content: '就像學游泳不能永遠靠浮板，國中階段的寫作組織、邏輯推理與資料整理，都是大腦神經連結的關鍵訓練。如果一開始就依賴 AI 代勞，基礎能力將會嚴重空洞化。',
+                            guidingQuestion: '想想看，如果平時寫作文和心得都靠 AI 幫忙想句子，那到了不能帶手機進場的段考或會考時，我們還寫得出來嗎？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '杜絕抄襲代寫與資訊錯誤，守護真實學習成果',
+                            content: '目前的 AI 常常一本正經地編造假數據（AI 幻覺），國中生尚缺乏足夠的知識庫去辨別真偽。全面禁止使用 AI 寫作業，才能確保每份作業都是學生真實思考的誠實結晶。',
+                            guidingQuestion: '如果作業裡引用了 AI 編造出來的假歷史故事或假數據，老師批改時會發現學生其實根本沒自己讀書，這樣算對自己負責嗎？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '鍛鍊獨立解決問題的耐挫力，培養無法被機器取代的創造力',
+                            content: '面對難題時苦思冥想、翻書找答案的過程，雖然辛苦卻最能鍛鍊大腦的深度思考力。唯有具備獨立思考與原創靈魂的人，未來才不會被 AI 取代，這才是真正的自我進化。',
+                            guidingQuestion: '回想一下，當你靠自己想破頭終於解出一道難題時的成就感，跟直接抄 AI 答案比起來，哪一種讓你真正變強？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '維護評量公平性，避免家庭數位資源落差擴大成績差距',
+                            content: '付費版與免費版 AI 的能力差距很大，若開放使用，容易造成「誰家買得起高級 AI 誰就拿高分」的不公平現象；統一禁止使用，才能讓評量真正反映每個學生的努力。',
+                            guidingQuestion: '如果有人家裡有買一個月好幾百元的付費版 AI，有人家裡沒有電腦只能用手機，這樣交出來的作業評分公平嗎？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「禁止 AI 會跟不上時代」',
+                            content: '對方可能說不用 AI 會落伍，但學科作業的目的是「檢核學生學會了沒」，就像我們學心算時不能用計算機一樣；在基本功紮實之前先禁止使用，反而是為了未來能更精準地駕馭科技。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「AI 正在剝奪學生的表達溫度」',
+                            content: '當全班的作文與心得都交給 AI 潤飾時，所有文章都會變得千篇一律、失去國中生最珍貴的真摯情感與獨特觀點，這是教育現場最大的損失。'
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'allowance',
+                title: '零用錢制度：每月固定發放 vs 有需要再向父母申請',
+                pro: {
+                    position: '每月固定發放',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '學習編列預算與儲蓄規劃，提早建立正確理財觀念',
+                            content: '每月拿到固定金額，能讓我們實際練習把錢分成「日常文具、休閒娛樂、長期儲蓄」三份。只有真正擁有支配權，才能體會錢不是無窮無盡，學會量入為出。',
+                            guidingQuestion: '假設爸媽每個月給你 600 元固定零用錢，你會怎麼分配「買文具、跟同學吃點心、存起來」的比例？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '為自己的消費衝動承擔後果，從小錯誤中學會負責',
+                            content: '如果月初就把零用錢花光，月底就必須忍耐不能買喜歡的東西。這種「為自己決定買單」的真實體驗，在金額還小的國中時期練習，比長大後刷爆信用卡安全得多！',
+                            guidingQuestion: '你有沒有過太快把錢花光，結果月底看到很喜歡的書或小物卻買不起的經驗？那次經驗教會了你什麼？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '培養延遲享樂與目標存錢能力，實現自我管理升級',
+                            content: '為了買一本好書或送朋友生日禮物，學習連續三個月存下部分零用錢，這種克制欲望、達成目標的成就感，正是青少年心智成熟與財務智商進化的關鍵。',
+                            guidingQuestion: '為了買一件自己很想要的東西，忍住不買飲料、連續存錢好幾週，最後買到時的心情是不是特別有成就感？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '減少每次買東西都要開口要錢的尷尬與親子摩擦',
+                            content: '有了固定零用錢，買枝筆、買份點心都能自己決定，不必每次都向忙碌的父母伸手請示，讓親子互動更單純愉快，也展現了國中生的獨立性。',
+                            guidingQuestion: '當爸媽工作很累剛回家時，如果只是想買一枝原子筆或便利商店點心，自己有零用錢可以直接處理是不是貼心很多？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「拿到固定零用錢會亂花錢」',
+                            content: '對方一定會擔心學生拿到錢就亂買零食或遊戲點數，但家長可以搭配「記帳小本子」制度，只要每月簡單記錄花費流向就能領取下月零用錢，透過引導取代控制，孩子反而會花得更謹慎。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「臨時申請制根本學不到理財」',
+                            content: '如果每次都是「有需要才伸手要」，孩子永遠不會有「預算有限」的概念，只會把父母當成提款機，長大後反而更容易缺乏金錢規劃能力。'
+                        }
+                    ]
+                },
+                con: {
+                    position: '有需要再向父母申請',
+                    coreArgs: [
+                        {
+                            pillar: '務實',
+                            title: '區分「想要」與「需要」，避免衝動消費與金錢浪費',
+                            content: '國中生正處於容易受廣告與同儕影響的年紀，手邊若隨時有一筆閒錢，很容易買下一堆用不到的文具或零食。需要時再申請，能幫我們在花錢前多一道冷靜思考的關卡。',
+                            guidingQuestion: '回想一下，你或同學有沒有因為手邊剛好有零錢，就忍不住買了一堆扭蛋、貼紙或含糖飲料，事後卻覺得很浪費？'
+                        },
+                        {
+                            pillar: '負責',
+                            title: '練習清晰表達需求與理由，展現對家庭資源的尊重與負責',
+                            content: '向父母申請費用時，我們必須清楚說明「為什麼需要買、價格是否合理」，這不僅訓練邏輯說服力，更讓我們體會父母賺錢的辛苦，對每一分家庭資源負起責任。',
+                            guidingQuestion: '如果要向爸媽申請買一本課外書或新球鞋，你會怎麼向他們說明「這筆錢花得很值得」？這是不是很像在訓練溝通？'
+                        },
+                        {
+                            pillar: '進化',
+                            title: '創造高品質的親子溝通契機，共同討論消費價值觀',
+                            content: '每一次的費用申請，都是親子之間討論金錢觀與生活規劃的好機會。透過父母的經驗分享，我們能逐步內化正確的消費判斷力，實現觀念上的成長進化。',
+                            guidingQuestion: '透過跟爸媽討論「這個東西該不該買」，我們是不是能從大人的經驗裡學到怎麼挑到物美價廉的好東西？'
+                        },
+                        {
+                            pillar: '務實',
+                            title: '彈性因應突發開銷，不會因為固定額度不足而陷入窘境',
+                            content: '學校生活常有臨時的班費、參考書費或校外教學支出，採用實報實銷的申請制，能精準滿足每個階段的實際學習需求，既不會多給造成浪費，也不會少給影響學習。',
+                            guidingQuestion: '如果這個月學校剛好要收班費、買參考書又要送同學生日禮物，固定零用錢如果不夠用該怎麼辦？申請制是不是更有彈性？'
+                        }
+                    ],
+                    attacks: [
+                        {
+                            title: '預判攻擊點一：反駁「申請制會讓孩子沒有自主權」',
+                            content: '對方可能認為向父母申請很沒自由，但只要是合理的學習與生活需求，父母都會支持；更重要的是，孩子一樣可以透過幫忙家務或獎學金來累積自己的小金庫，完全不影響理財練習。'
+                        },
+                        {
+                            title: '預判攻擊點二：直擊「固定零用錢容易引發校園安全風險」',
+                            content: '國中生身上若每月固定帶著大筆現金，在校園內容易發生遺失、借貸糾紛甚至被不良同儕盯上的風險；有需要再申請，才是兼顧安全與務實的最佳做法。'
+                        }
+                    ]
+                }
+            }
+        ];
+
+        // ==========================================
+        // 3. 應用程式狀態管理 (State + localStorage 自動存檔)
+        // ==========================================
+        function getDefaultState() {
+            return {
+                topicId: 'lunch',
+                side: 'pro',
+                styleId: 'pragmatic',
+                studentInfo: { className: '', groupName: '', speakerName: '' },
+                selectedArgs: [],
+                selectedAttacks: [],
+                customExamples: {},     // key: "lunch-pro-0" => string
+                verifiedExamples: {},   // key: "lunch-pro-0" => boolean (已通過 AI 思考檢核)
+                argFeedback: {},        // key: "lunch-pro-0" => { type: 'offtopic'|'success', msg: string }
+                aiPrompts: {},          // key: "lunch-pro-0" => string
+                customArgs: {},         // key: "lunch-pro" => [{ id, pillar, title, content, selected, verified }]
+                isTeleprompter: false,
+                editorFontSize: 'md',   // 'sm' | 'md' | 'lg'
+                savedSpeechHtml: '',
+                previousSpeechHtml: '',
+                isManuallyEdited: false,
+                guideCollapsed: false
+            };
+        }
+
+        let appState = getDefaultState();
+        let confirmOkCallback = null;
+        let confirmCancelCallback = null;
+        let timerInterval = null;
+        let timerSeconds = 0;
+        let toastTimer = null;
+
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(appState));
+                const indicator = document.getElementById('autosave-indicator');
+                if (indicator) {
+                    indicator.textContent = '💾 已自動暫存';
+                }
+            } catch (err) {
+                // 忽略私密瀏覽模式或配額錯誤
+            }
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_STATE);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                appState = Object.assign(getDefaultState(), parsed);
+                if (!appState.studentInfo) appState.studentInfo = { className: '', groupName: '', speakerName: '' };
+                if (!appState.customArgs) appState.customArgs = {};
+                if (!appState.verifiedExamples) appState.verifiedExamples = {};
+                if (!appState.argFeedback) appState.argFeedback = {};
+                if (!appState.aiPrompts) appState.aiPrompts = {};
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        // ==========================================
+        // 4. 初始化與介面渲染邏輯
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            const restored = loadStateFromStorage();
+            initTopicSelect();
+            syncStudentInfoInputs();
+            syncTeacherApiKeyUI();
+
+            if (appState.guideCollapsed) {
+                document.getElementById('quick-guide-card').classList.add('hidden');
+            }
+
+            renderStyles();
+            renderTopicDetails();
+            updateThemeColors();
+            setEditorFontSize(appState.editorFontSize || 'md', false);
+
+            // 若有之前手動編輯過的暫存講稿，優先還原，否則生成新講稿
+            if (restored && appState.savedSpeechHtml) {
+                const editor = document.getElementById('speech-editor');
+                editor.innerHTML = appState.savedSpeechHtml;
+                syncModalHeaders();
+                updateStats();
+                updateUndoButtonVisibility();
+                showToast('💾 已自動還原你們上次的討論進度！');
+            } else {
+                generateSpeech(false);
+            }
+
+            updateOriginalityAndStickyBar();
+        });
+
+        function initTopicSelect() {
+            const select = document.getElementById('topic-select');
+            select.innerHTML = DEBATE_TOPICS.map(t =>
+                `<option value="${t.id}">${escapeHtml(t.title)}</option>`
+            ).join('');
+            select.value = appState.topicId;
+
+            select.addEventListener('change', (e) => {
+                appState.topicId = e.target.value;
+                appState.selectedArgs = [];
+                appState.selectedAttacks = [];
+                appState.isManuallyEdited = false;
+                renderTopicDetails();
+                generateSpeech(false);
+                updateOriginalityAndStickyBar();
+                saveStateToStorage();
+            });
+        }
+
+        function syncStudentInfoInputs() {
+            document.getElementById('input-class').value = appState.studentInfo.className || '';
+            document.getElementById('input-group').value = appState.studentInfo.groupName || '';
+            document.getElementById('input-speaker').value = appState.studentInfo.speakerName || '';
+        }
+
+        function updateStudentInfo(field, value) {
+            appState.studentInfo[field] = value;
+            syncModalHeaders();
+            saveStateToStorage();
+        }
+
+        // 切換正反方陣營
+        function switchSide(newSide) {
+            if (appState.side === newSide) return;
+            appState.side = newSide;
+            appState.selectedArgs = [];
+            appState.selectedAttacks = [];
+            appState.isManuallyEdited = false;
+            updateThemeColors();
+            renderTopicDetails();
+            generateSpeech(false);
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+            showToast(newSide === 'pro' ? '⭕ 已切換為【正方】立場與論點庫' : '❌ 已切換為【反方】立場與論點庫');
+        }
+
+        // 更新陣營主題色彩
+        function updateThemeColors() {
+            const isPro = appState.side === 'pro';
+            const header = document.getElementById('app-header');
+            const btnPro = document.getElementById('btn-pro');
+            const btnCon = document.getElementById('btn-con');
+            const badges = [document.getElementById('step1-badge'), document.getElementById('step2-badge'), document.getElementById('step3-badge')];
+            const editorHeader = document.getElementById('editor-header');
+            const wordCountEl = document.getElementById('word-count');
+
+            if (isPro) {
+                header.className = 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md transition-colors duration-300 sticky top-0 z-30 no-print';
+                btnPro.className = 'py-3.5 px-4 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 font-bold text-base sm:text-lg flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shadow-md ring-2 ring-teal-500/20';
+                btnCon.className = 'py-3.5 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-500 hover:bg-slate-50 font-bold text-base sm:text-lg flex flex-col items-center justify-center gap-1 transition-all cursor-pointer';
+                badges.forEach(b => b.className = 'bg-teal-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm transition-colors');
+                editorHeader.className = 'bg-teal-50 border-b border-teal-100 px-5 sm:px-7 py-4 flex items-center justify-between flex-wrap gap-3 transition-colors';
+                wordCountEl.className = 'font-black text-xl text-teal-600';
+            } else {
+                header.className = 'bg-gradient-to-r from-amber-600 to-rose-600 text-white shadow-md transition-colors duration-300 sticky top-0 z-30 no-print';
+                btnCon.className = 'py-3.5 px-4 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-900 font-bold text-base sm:text-lg flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shadow-md ring-2 ring-rose-500/20';
+                btnPro.className = 'py-3.5 px-4 rounded-xl border-2 border-slate-200 bg-white text-slate-500 hover:bg-slate-50 font-bold text-base sm:text-lg flex flex-col items-center justify-center gap-1 transition-all cursor-pointer';
+                badges.forEach(b => b.className = 'bg-rose-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm transition-colors');
+                editorHeader.className = 'bg-rose-50 border-b border-rose-100 px-5 sm:px-7 py-4 flex items-center justify-between flex-wrap gap-3 transition-colors';
+                wordCountEl.className = 'font-black text-xl text-rose-600';
+            }
+            renderStyles();
+            updateReadinessUI();
+        }
+
+        // 渲染步驟二：5 種發言風格卡片
+        function renderStyles() {
+            const grid = document.getElementById('style-grid');
+            const isPro = appState.side === 'pro';
+            const activeBorder = isPro ? 'border-teal-600 bg-teal-50/70 ring-2 ring-teal-500/20' : 'border-rose-600 bg-rose-50/70 ring-2 ring-rose-500/20';
+            const activeTitle = isPro ? 'text-teal-900' : 'text-rose-900';
+
+            grid.innerHTML = SPEECH_STYLES.map(style => {
+                const isSelected = appState.styleId === style.id;
+                return `
+                    <button type="button" onclick="selectStyle('${style.id}')" class="text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer ${isSelected ? activeBorder : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-sm sm:text-base flex items-center gap-1.5 ${isSelected ? activeTitle : 'text-slate-800'}">
+                                <span>${style.icon}</span>
+                                <span>${escapeHtml(style.name)}</span>
+                            </span>
+                            ${isSelected ? `<span class="text-xs font-black ${isPro ? 'text-teal-600' : 'text-rose-600'}">✔ 已選</span>` : ''}
+                        </div>
+                        <p class="text-xs text-slate-500 leading-relaxed">${escapeHtml(style.desc)}</p>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectStyle(styleId) {
+            appState.styleId = styleId;
+            renderStyles();
+            syncModalHeaders();
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+        }
+
+        function getPillarBadgeHtml(pillar) {
+            if (pillar === '務實') return '<span class="tag-pragmatic">【務實】</span>';
+            if (pillar === '負責') return '<span class="tag-responsible">【負責】</span>';
+            return '<span class="tag-evolve">【進化】</span>';
+        }
+
+        function getCurrentCustomArgs() {
+            const key = `${appState.topicId}-${appState.side}`;
+            if (!appState.customArgs[key]) appState.customArgs[key] = [];
+            return appState.customArgs[key];
+        }
+
+        // 渲染步驟三：核心論點卡片、小組獨創論點與預判攻擊點
+        function renderTopicDetails() {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const isPro = appState.side === 'pro';
+
+            document.getElementById('pro-label-desc').textContent = topic.pro.position;
+            document.getElementById('con-label-desc').textContent = topic.con.position;
+
+            const activeCardClass = isPro
+                ? 'border-teal-500 bg-teal-50/25 shadow-sm'
+                : 'border-rose-500 bg-rose-50/25 shadow-sm';
+            const checkboxColor = isPro ? 'accent-teal-600' : 'accent-rose-600';
+
+            // 1. 渲染核心論點卡片
+            const argsList = document.getElementById('arguments-list');
+            argsList.innerHTML = sideData.coreArgs.map((arg, idx) => {
+                const isSelected = appState.selectedArgs.includes(idx);
+                const key = `${appState.topicId}-${appState.side}-${idx}`;
+                const savedExample = appState.customExamples[key] || '';
+                const savedAiPrompt = appState.aiPrompts[key] || '';
+                const feedback = appState.argFeedback[key] || null;
+                const isVerified = !!appState.verifiedExamples[key];
+
+                const feedbackHtml = feedback
+                    ? (feedback.type === 'offtopic'
+                        ? `<div id="feedback-box-${idx}" class="mt-2 rounded-xl p-3 text-xs sm:text-sm bg-rose-50 border border-rose-300 text-rose-800 font-medium leading-relaxed">
+                                <span class="font-black block mb-0.5">🤔 AI 思考教練溫柔提醒（先別急，再想想看）：</span>
+                                ${escapeHtml(feedback.msg)}
+                           </div>`
+                        : `<div id="feedback-box-${idx}" class="mt-2 rounded-xl p-3 text-xs sm:text-sm bg-emerald-50 border border-emerald-300 text-emerald-800 font-medium leading-relaxed">
+                                <span class="font-black block mb-0.5">🎉 AI 思考教練已檢核並潤飾完成！</span>
+                                ${escapeHtml(feedback.msg)}
+                           </div>`)
+                    : `<div id="feedback-box-${idx}" class="hidden mt-2 rounded-xl p-3 text-xs sm:text-sm"></div>`;
+
+                return `
+                    <div id="arg-card-${idx}" class="rounded-2xl border-2 p-4 sm:p-5 transition-all ${isSelected ? activeCardClass : 'border-slate-200 bg-white'}">
+                        <label class="flex items-start gap-3 cursor-pointer select-none">
+                            <input type="checkbox" id="arg-check-${idx}" onchange="toggleArg(${idx})" ${isSelected ? 'checked' : ''} class="mt-1 w-5 h-5 rounded ${checkboxColor} cursor-pointer shrink-0">
+                            <div class="flex-1">
+                                <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                    ${getPillarBadgeHtml(arg.pillar)}
+                                    <span class="font-bold text-slate-800 text-sm sm:text-base">${escapeHtml(arg.title)}</span>
+                                    ${isVerified ? `<span id="verified-badge-${idx}" class="text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full">🌟 已通過思考檢核</span>` : `<span id="verified-badge-${idx}" class="hidden text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full">🌟 已通過思考檢核</span>`}
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(arg.content)}</p>
+                            </div>
+                        </label>
+
+                        <!-- 小組思考引導與真實例子輸入區 -->
+                        <div class="mt-3.5 ml-0 sm:ml-8 bg-slate-50/90 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5">
+                            <!-- 教練思考引導題 -->
+                            <div class="bg-indigo-50/70 border border-indigo-200/70 rounded-xl p-3 text-xs sm:text-sm text-indigo-950">
+                                <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+                                    <span class="font-black text-indigo-700 flex items-center gap-1">💡 小組思考引導題：</span>
+                                    <button type="button" id="btn-ai-prompt-${idx}" onclick="askAiThinkingPrompt(${idx})" class="text-[11px] sm:text-xs font-bold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                                        🤖 AI 換個角度引導思考
+                                    </button>
+                                </div>
+                                <p id="prompt-text-${idx}" class="leading-relaxed text-indigo-900">${escapeHtml(savedAiPrompt || arg.guidingQuestion)}</p>
+                            </div>
+
+                            <!-- 學生輸入自身觀察例子 -->
+                            <div>
+                                <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
+                                    <label for="input-ex-${idx}" class="text-xs font-bold text-slate-700">✍️ 寫下我們小組的真實例子／班級觀察（生成講稿必備條件）：</label>
+                                    <button type="button" id="btn-polish-${idx}" onclick="polishStudentExample(${idx})" class="text-[11px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-lg shadow-sm transition-colors cursor-pointer">
+                                        🧠 AI 思考檢核並潤飾
+                                    </button>
+                                </div>
+                                <textarea id="input-ex-${idx}" rows="2" oninput="onExampleInput(${idx}, this.value)" placeholder="例如：我們班上週三吃營養午餐時，就有超過一半的人把青菜倒進廚餘桶..." class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:border-indigo-500 transition-all">${escapeHtml(savedExample)}</textarea>
+                                ${feedbackHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // 2. 渲染小組獨創論點
+            renderCustomArgs();
+
+            // 3. 渲染預判攻擊點卡片
+            const attacksList = document.getElementById('attacks-list');
+            attacksList.innerHTML = sideData.attacks.map((atk, idx) => {
+                const isSelected = appState.selectedAttacks.includes(idx);
+                return `
+                    <div id="atk-card-${idx}" class="rounded-2xl border-2 p-4 transition-all ${isSelected ? 'border-amber-400 bg-amber-50/40 shadow-sm' : 'border-slate-200 bg-white'}">
+                        <label class="flex items-start gap-3 cursor-pointer select-none">
+                            <input type="checkbox" onchange="toggleAttack(${idx})" ${isSelected ? 'checked' : ''} class="mt-1 w-5 h-5 rounded accent-amber-600 cursor-pointer shrink-0">
+                            <div class="flex-1">
+                                <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                    <span class="tag-attack">【⚡ 預判攻防】</span>
+                                    <span class="font-bold text-slate-800 text-sm sm:text-base">${escapeHtml(atk.title)}</span>
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(atk.content)}</p>
+                            </div>
+                        </label>
+                    </div>
+                `;
+            }).join('');
+
+            updateOriginalityAndStickyBar();
+        }
+
+        // 局部更新勾選卡片樣式（避免整區重繪中斷正在進行的 AI 檢核或紅框提醒）
+        function toggleArg(idx) {
+            const pos = appState.selectedArgs.indexOf(idx);
+            let isSelected = false;
+            if (pos > -1) {
+                appState.selectedArgs.splice(pos, 1);
+                isSelected = false;
+            } else {
+                appState.selectedArgs.push(idx);
+                appState.selectedArgs.sort((a, b) => a - b);
+                isSelected = true;
+            }
+
+            const card = document.getElementById(`arg-card-${idx}`);
+            const isPro = appState.side === 'pro';
+            if (card) {
+                const activeCardClass = isPro
+                    ? 'border-teal-500 bg-teal-50/25 shadow-sm'
+                    : 'border-rose-500 bg-rose-50/25 shadow-sm';
+                card.className = `rounded-2xl border-2 p-4 sm:p-5 transition-all ${isSelected ? activeCardClass : 'border-slate-200 bg-white'}`;
+            }
+
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+        }
+
+        function toggleAttack(idx) {
+            const pos = appState.selectedAttacks.indexOf(idx);
+            let isSelected = false;
+            if (pos > -1) {
+                appState.selectedAttacks.splice(pos, 1);
+                isSelected = false;
+            } else {
+                appState.selectedAttacks.push(idx);
+                appState.selectedAttacks.sort((a, b) => a - b);
+                isSelected = true;
+            }
+
+            const card = document.getElementById(`atk-card-${idx}`);
+            if (card) {
+                card.className = `rounded-2xl border-2 p-4 transition-all ${isSelected ? 'border-amber-400 bg-amber-50/40 shadow-sm' : 'border-slate-200 bg-white'}`;
+            }
+
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+        }
+
+        function onExampleInput(idx, value) {
+            const key = `${appState.topicId}-${appState.side}-${idx}`;
+            appState.customExamples[key] = value;
+
+            // 若學生重新修改內容，解除之前的離題警示，讓學生能重新檢核或直接解鎖
+            if (appState.argFeedback[key]?.type === 'offtopic') {
+                delete appState.argFeedback[key];
+                const fbBox = document.getElementById(`feedback-box-${idx}`);
+                if (fbBox) fbBox.classList.add('hidden');
+            }
+            if (value.trim().length < 6) {
+                appState.verifiedExamples[key] = false;
+                const badge = document.getElementById(`verified-badge-${idx}`);
+                if (badge) badge.classList.add('hidden');
+            }
+
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+        }
+
+        // ==========================================
+        // 5. AI 蘇格拉底思考引導與深度思考檢核潤飾
+        // ==========================================
+        async function askAiThinkingPrompt(idx) {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const arg = sideData.coreArgs[idx];
+            const btn = document.getElementById(`btn-ai-prompt-${idx}`);
+            const promptEl = document.getElementById(`prompt-text-${idx}`);
+            const key = `${appState.topicId}-${appState.side}-${idx}`;
+
+            if (!btn || !promptEl) return;
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '🤖 教練思考提問中...';
+
+            try {
+                const sysPrompt = `你是台灣國中辯論課的蘇格拉底式思考教練。
+請針對指定的辯題、我方立場與核心論點，提出 1 個貼近台灣國中生日常校園或家庭生活的「思考引導問題」（45～75 字），引導小組成員自己觀察並想出真實例子。
+注意：只提出具體好想的情境問句，絕對不要直接幫學生寫出範例答案！`;
+
+                const userPrompt = `辯題：${topic.title}\n我方立場：${sideData.position}\n核心論點：【${arg.pillar}】${arg.title}（${arg.content}）\n原本引導題：${promptEl.textContent}\n請換一個全新的生活觀察角度提問！`;
+
+                const newPrompt = await callGeminiWithFallback(userPrompt, sysPrompt, {
+                    useThinking: false,
+                    taskLabel: 'AI 思考引導提問',
+                    maxOutputTokens: 256
+                });
+
+                appState.aiPrompts[key] = newPrompt;
+                promptEl.textContent = newPrompt;
+                saveStateToStorage();
+                showToast('💡 已為你們換一個新的思考觀察角度！');
+            } catch (err) {
+                showToast('⚠️ AI 教練目前忙線中，可以先參考原本的引導題討論喔！');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        async function polishStudentExample(idx) {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const arg = sideData.coreArgs[idx];
+            const key = `${appState.topicId}-${appState.side}-${idx}`;
+            const inputEl = document.getElementById(`input-ex-${idx}`);
+            const btn = document.getElementById(`btn-polish-${idx}`);
+            const fbBox = document.getElementById(`feedback-box-${idx}`);
+            const verifiedBadge = document.getElementById(`verified-badge-${idx}`);
+
+            const rawText = (inputEl?.value || '').trim();
+            if (rawText.length < 4) {
+                showToast('✍️ 請先寫下至少幾個字的小組觀察或例子，再讓 AI 教練幫忙檢核潤飾喔！');
+                inputEl?.focus();
+                return;
+            }
+
+            const origText = btn.textContent;
+            let remainingSec = 10;
+            const controller = new AbortController();
+            btn.disabled = true;
+            btn.textContent = `🧠 深度檢核中 (${remainingSec}s)...`;
+
+            const countdownTimer = setInterval(() => {
+                remainingSec--;
+                if (remainingSec > 0) {
+                    btn.textContent = `🧠 深度檢核中 (${remainingSec}s)...`;
+                }
+            }, 1000);
+
+            const timeoutId = setTimeout(() => {
+                controller.abort();
+            }, 10000);
+
+            try {
+                const sysPrompt = `你是台灣國中辯論課的資深指導老師，具有深度思考能力。
+請先嚴格判斷學生寫的例子是否「合理、有意義，且真正貼合本次辯題、立場與這個核心論點」。
+- 如果學生亂打字（例如「哈哈哈」「asdf」「不知道」「吃飯睡覺」）、敷衍、或內容與該論點毫無關聯（答非所問），請將 isRelevant 設為 false，並用溫柔正向鼓勵的語氣在 feedback 指出哪裡偏題，給一個具體方向請他重新輸入（polishedText 留空）。
+- 如果學生寫的例子有切題（即使口語或簡短），請將 isRelevant 設為 true，保留學生的原意與核心觀察，在 polishedText 將其潤飾成 1～2 句自然、有說服力的國中一辯口語例證（不要過度浮誇，也不要編造不存在的數據），並在 feedback 給予一句具體的正向稱讚。`;
+
+                const userPrompt = `辯題：${topic.title}
+我方立場：${sideData.position}
+核心論點：【${arg.pillar}】${arg.title}（${arg.content}）
+學生輸入的自身例子：「${rawText}」`;
+
+                const schema = {
+                    type: "OBJECT",
+                    properties: {
+                        isRelevant: { type: "BOOLEAN" },
+                        polishedText: { type: "STRING" },
+                        feedback: { type: "STRING" }
+                    },
+                    required: ["isRelevant", "polishedText", "feedback"]
+                };
+
+                const rawReply = await callGeminiWithFallback(userPrompt, sysPrompt, {
+                    useThinking: true,
+                    responseSchema: schema,
+                    taskLabel: 'AI 思考檢核潤飾',
+                    maxOutputTokens: 2048,
+                    signal: controller.signal
+                });
+
+                const result = safeParseJson(rawReply);
+
+                if (!result.isRelevant) {
+                    appState.verifiedExamples[key] = false;
+                    appState.argFeedback[key] = {
+                        type: 'offtopic',
+                        msg: result.feedback || '這段內容好像跟這個論點不太相關喔！試著想想班上實際發生的故事再重新輸入一次吧！'
+                    };
+                    if (verifiedBadge) verifiedBadge.classList.add('hidden');
+                    if (fbBox) {
+                        fbBox.className = 'mt-2 rounded-xl p-3 text-xs sm:text-sm bg-rose-50 border border-rose-300 text-rose-800 font-medium leading-relaxed';
+                        fbBox.innerHTML = `<span class="font-black block mb-0.5">🤔 AI 思考教練溫柔提醒（先別急，再想想看）：</span>${escapeHtml(appState.argFeedback[key].msg)}`;
+                        fbBox.classList.remove('hidden');
+                    }
+                    inputEl?.focus();
+                    showToast('🤔 這個例子好像有點偏題喔！看看教練的提示再重新輸入吧！');
+                } else {
+                    const polished = (result.polishedText || rawText).trim();
+                    appState.customExamples[key] = polished;
+                    appState.verifiedExamples[key] = true;
+                    appState.argFeedback[key] = {
+                        type: 'success',
+                        msg: result.feedback || '很棒的真實觀察！已經幫你們潤飾成更有說服力的辯論語句囉！'
+                    };
+
+                    if (inputEl) inputEl.value = polished;
+                    if (verifiedBadge) verifiedBadge.classList.remove('hidden');
+                    if (fbBox) {
+                        fbBox.className = 'mt-2 rounded-xl p-3 text-xs sm:text-sm bg-emerald-50 border border-emerald-300 text-emerald-800 font-medium leading-relaxed';
+                        fbBox.innerHTML = `<span class="font-black block mb-0.5">🎉 AI 思考教練已檢核並潤飾完成！</span>${escapeHtml(appState.argFeedback[key].msg)}`;
+                        fbBox.classList.remove('hidden');
+                    }
+                    showToast('✨ 檢核通過！已幫你們把例子潤飾得更有說服力！');
+                }
+
+                updateOriginalityAndStickyBar();
+                saveStateToStorage();
+            } catch (err) {
+                if (err?.isTimeout || err?.name === 'AbortError' || controller.signal.aborted) {
+                    appState.verifiedExamples[key] = false;
+                    appState.argFeedback[key] = {
+                        type: 'offtopic',
+                        msg: '無法理解這段內容（AI 潤飾檢核超過 10 秒未完成）。請換個更具體清楚的句子重新輸入再試一次喔！'
+                    };
+                    if (verifiedBadge) verifiedBadge.classList.add('hidden');
+                    if (fbBox) {
+                        fbBox.className = 'mt-2 rounded-xl p-3 text-xs sm:text-sm bg-rose-50 border border-rose-300 text-rose-800 font-medium leading-relaxed';
+                        fbBox.innerHTML = `<span class="font-black block mb-0.5">⏱️ 超過 10 秒｜無法理解：</span>${escapeHtml(appState.argFeedback[key].msg)}`;
+                        fbBox.classList.remove('hidden');
+                    }
+                    inputEl?.focus();
+                    updateOriginalityAndStickyBar();
+                    saveStateToStorage();
+                    showToast('⏱️ 超過 10 秒，無法理解！請換個更清楚的說法再試一次喔！');
+                } else {
+                    showToast('⚠️ AI 思考教練目前連線繁忙，你們也可以直接保留自己寫的例子繼續討論喔！');
+                }
+            } finally {
+                clearInterval(countdownTimer);
+                clearTimeout(timeoutId);
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        // ==========================================
+        // 6. 小組獨創論點管理 (新增、AI 檢核潤飾、勾選、刪除)
+        // ==========================================
+        function renderCustomArgs() {
+            const container = document.getElementById('custom-args-list');
+            if (!container) return;
+            const list = getCurrentCustomArgs();
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-400 bg-slate-50/70 border border-dashed border-slate-200 rounded-xl p-3 text-center">目前尚未新增小組獨創論點，若有想到課本以外的好點子，歡迎點擊右上角「➕ 新增小組獨創論點」！</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map((item, idx) => `
+                <div class="rounded-2xl border-2 p-4 transition-all ${item.selected ? 'border-pink-400 bg-pink-50/35 shadow-sm' : 'border-slate-200 bg-white'}">
+                    <div class="flex items-start justify-between gap-3">
+                        <label class="flex items-start gap-3 cursor-pointer select-none flex-1">
+                            <input type="checkbox" onchange="toggleCustomArgSelect(${idx})" ${item.selected ? 'checked' : ''} class="mt-1 w-5 h-5 rounded accent-pink-600 cursor-pointer shrink-0">
+                            <div class="flex-1">
+                                <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                    ${getPillarBadgeHtml(item.pillar)}
+                                    <span class="tag-custom">【🌟 小組獨創】</span>
+                                    <span class="font-bold text-slate-800 text-sm sm:text-base">${escapeHtml(item.title)}</span>
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(item.content)}</p>
+                            </div>
+                        </label>
+                        <button type="button" onclick="deleteCustomArg(${idx})" class="text-xs text-slate-400 hover:text-rose-600 font-bold px-2 py-1 rounded-lg cursor-pointer shrink-0" title="刪除此獨創論點">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleCustomArgForm(forceShow = null) {
+            const form = document.getElementById('custom-arg-form');
+            if (!form) return;
+            const shouldShow = forceShow !== null ? forceShow : form.classList.contains('hidden');
+            if (shouldShow) {
+                form.classList.remove('hidden');
+                document.getElementById('custom-arg-title')?.focus();
+            } else {
+                form.classList.add('hidden');
+                const fb = document.getElementById('custom-arg-feedback');
+                if (fb) fb.classList.add('hidden');
+            }
+        }
+
+        async function checkAndPolishCustomArg() {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const pillar = document.getElementById('custom-arg-pillar')?.value || '務實';
+            const titleEl = document.getElementById('custom-arg-title');
+            const contentEl = document.getElementById('custom-arg-content');
+            const fbEl = document.getElementById('custom-arg-feedback');
+            const btn = document.getElementById('btn-check-custom-arg');
+
+            const title = (titleEl?.value || '').trim();
+            const content = (contentEl?.value || '').trim();
+
+            if (title.length < 3 || content.length < 6) {
+                showToast('✍️ 請先填寫「獨創論點小標題」與「論點說明／小組例子」再進行 AI 檢核喔！');
+                return;
+            }
+
+            const origText = btn.textContent;
+            let remainingSec = 10;
+            const controller = new AbortController();
+            btn.disabled = true;
+            btn.textContent = `🧠 檢核邏輯中 (${remainingSec}s)...`;
+
+            const countdownTimer = setInterval(() => {
+                remainingSec--;
+                if (remainingSec > 0) {
+                    btn.textContent = `🧠 檢核邏輯中 (${remainingSec}s)...`;
+                }
+            }, 1000);
+
+            const timeoutId = setTimeout(() => {
+                controller.abort();
+            }, 10000);
+
+            try {
+                const sysPrompt = `你是台灣國中辯論指導老師。請檢核學生小組自創的論點是否切合本次辯題與我方立場。
+若切題，請設定 isRelevant=true，將標題與說明潤飾得更像專業又自然的國中辯論論點（保留學生原意），並在 feedback 給予肯定；若答非所問或立場相反，請設定 isRelevant=false，溫柔說明原因並請學生調整。`;
+                const userPrompt = `辯題：${topic.title}\n我方立場：${sideData.position}\n班級基石：${pillar}\n小組獨創標題：${title}\n小組論點說明與例子：${content}`;
+
+                const schema = {
+                    type: "OBJECT",
+                    properties: {
+                        isRelevant: { type: "BOOLEAN" },
+                        polishedTitle: { type: "STRING" },
+                        polishedContent: { type: "STRING" },
+                        feedback: { type: "STRING" }
+                    },
+                    required: ["isRelevant", "polishedTitle", "polishedContent", "feedback"]
+                };
+
+                const rawReply = await callGeminiWithFallback(userPrompt, sysPrompt, {
+                    useThinking: true,
+                    responseSchema: schema,
+                    taskLabel: 'AI 獨創論點檢核',
+                    maxOutputTokens: 2048,
+                    signal: controller.signal
+                });
+                const res = safeParseJson(rawReply);
+
+                fbEl.classList.remove('hidden');
+                if (!res.isRelevant) {
+                    fbEl.className = 'rounded-xl p-3 text-xs sm:text-sm bg-rose-50 border border-rose-300 text-rose-800 font-medium';
+                    fbEl.innerHTML = `<strong>🤔 教練溫柔提醒：</strong>${escapeHtml(res.feedback || '這個論點好像跟你們的立場不太一致喔，再跟組員微調一下吧！')}`;
+                } else {
+                    if (res.polishedTitle) titleEl.value = res.polishedTitle.trim();
+                    if (res.polishedContent) contentEl.value = res.polishedContent.trim();
+                    fbEl.className = 'rounded-xl p-3 text-xs sm:text-sm bg-emerald-50 border border-emerald-300 text-emerald-800 font-medium';
+                    fbEl.innerHTML = `<strong>🎉 邏輯通關並已潤飾！</strong>${escapeHtml(res.feedback || '非常有創意的觀點，按「加入本場講稿」就能收錄囉！')}`;
+                }
+            } catch (err) {
+                if (err?.isTimeout || err?.name === 'AbortError' || controller.signal.aborted) {
+                    fbEl.classList.remove('hidden');
+                    fbEl.className = 'rounded-xl p-3 text-xs sm:text-sm bg-rose-50 border border-rose-300 text-rose-800 font-medium';
+                    fbEl.innerHTML = `<strong>⏱️ 超過 10 秒｜無法理解：</strong>無法理解這段論點內容，請換個更清楚具體的說法重新輸入再試一次喔！`;
+                    showToast('⏱️ 超過 10 秒，無法理解！請換個說法再試一次喔！');
+                } else {
+                    showToast('⚠️ AI 教練目前忙線，你們可以直接按「加入本場講稿」喔！');
+                }
+            } finally {
+                clearInterval(countdownTimer);
+                clearTimeout(timeoutId);
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        function addCustomArg() {
+            const pillar = document.getElementById('custom-arg-pillar')?.value || '務實';
+            const titleEl = document.getElementById('custom-arg-title');
+            const contentEl = document.getElementById('custom-arg-content');
+            const title = (titleEl?.value || '').trim();
+            const content = (contentEl?.value || '').trim();
+
+            if (title.length < 2 || content.length < 6) {
+                showToast('✍️ 請填寫完整的「獨創論點小標題」與「論點說明／小組例子」（至少 6 個字）喔！');
+                return;
+            }
+
+            const list = getCurrentCustomArgs();
+            list.push({
+                id: Date.now(),
+                pillar,
+                title,
+                content,
+                selected: true
+            });
+
+            if (titleEl) titleEl.value = '';
+            if (contentEl) contentEl.value = '';
+            toggleCustomArgForm(false);
+            renderCustomArgs();
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+            showToast('🌟 已將你們小組的獨創論點加入講稿清單！');
+        }
+
+        function toggleCustomArgSelect(idx) {
+            const list = getCurrentCustomArgs();
+            if (list[idx]) {
+                list[idx].selected = !list[idx].selected;
+                renderCustomArgs();
+                updateOriginalityAndStickyBar();
+                saveStateToStorage();
+            }
+        }
+
+        function deleteCustomArg(idx) {
+            const list = getCurrentCustomArgs();
+            list.splice(idx, 1);
+            renderCustomArgs();
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+            showToast('🗑️ 已移除該項獨創論點');
+        }
+
+        // ==========================================
+        // 7. 原創度徽章、生成解鎖檢核與底部浮動狀態列
+        // ==========================================
+        function getOriginalityStats() {
+            const customList = getCurrentCustomArgs().filter(c => c.selected);
+            let filledExamplesCount = 0;
+            let verifiedCount = 0;
+
+            appState.selectedArgs.forEach(idx => {
+                const key = `${appState.topicId}-${appState.side}-${idx}`;
+                const exText = (appState.customExamples[key] || '').trim();
+                const isOffTopic = appState.argFeedback[key]?.type === 'offtopic';
+                if (exText.length >= 6 && !isOffTopic) {
+                    filledExamplesCount++;
+                }
+                if (appState.verifiedExamples[key]) {
+                    verifiedCount++;
+                }
+            });
+
+            const totalOriginalUnits = filledExamplesCount + customList.length;
+            const totalSelectedArgs = appState.selectedArgs.length + customList.length;
+
+            let level = 'bronze';
+            let badgeText = '🥉 銅牌初階稿';
+            let badgeClass = 'bg-amber-100 text-amber-800 border-amber-300';
+            let progressPct = Math.min(100, 15 + totalOriginalUnits * 35 + verifiedCount * 10);
+
+            if (totalOriginalUnits >= 2) {
+                level = 'gold';
+                badgeText = '🥇 金牌冠軍立論稿';
+                badgeClass = 'bg-yellow-100 text-yellow-900 border-yellow-400';
+                progressPct = 100;
+            } else if (totalOriginalUnits === 1) {
+                level = 'silver';
+                badgeText = '🥈 銀牌實例稿';
+                badgeClass = 'bg-slate-200 text-slate-800 border-slate-400';
+                progressPct = Math.max(55, progressPct);
+            }
+
+            return {
+                totalSelectedArgs,
+                filledExamplesCount,
+                customArgsCount: customList.length,
+                totalOriginalUnits,
+                verifiedCount,
+                level,
+                badgeText,
+                badgeClass,
+                progressPct
+            };
+        }
+
+        function getReadinessStatus() {
+            const stats = getOriginalityStats();
+            const hasMinArgs = stats.totalSelectedArgs >= 2;
+            const hasOwnExample = stats.totalOriginalUnits >= 1;
+            return {
+                isReady: hasMinArgs && hasOwnExample,
+                hasMinArgs,
+                hasOwnExample,
+                stats
+            };
+        }
+
+        function updateReadinessUI() {
+            const readiness = getReadinessStatus();
+            const { isReady, hasMinArgs, hasOwnExample, stats } = readiness;
+            const isPro = appState.side === 'pro';
+
+            const overallBadge = document.getElementById('unlock-overall-badge');
+            const argsItem = document.getElementById('cond-args-item');
+            const argsIcon = document.getElementById('cond-args-icon');
+            const argsText = document.getElementById('cond-args-text');
+            const exItem = document.getElementById('cond-example-item');
+            const exIcon = document.getElementById('cond-example-icon');
+            const exText = document.getElementById('cond-example-text');
+            const genBtn = document.getElementById('generate-btn');
+            const genBtnText = document.getElementById('generate-btn-text');
+            const stickyGenBtn = document.getElementById('sticky-gen-btn');
+            const stickyGenBtnText = document.getElementById('sticky-gen-btn-text');
+
+            if (argsIcon && argsText && argsItem) {
+                argsIcon.textContent = hasMinArgs ? '✅' : '⬜';
+                argsText.textContent = `至少勾選 2 項論點（目前 ${stats.totalSelectedArgs}/2 項）`;
+                argsItem.className = `flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors ${hasMinArgs ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900' : 'bg-white border-slate-200 text-slate-700'}`;
+            }
+
+            if (exIcon && exText && exItem) {
+                exIcon.textContent = hasOwnExample ? '✅' : '⬜';
+                exText.textContent = `已選論點中，至少提供 1 個自身例子（目前 ${stats.totalOriginalUnits} 個）`;
+                exItem.className = `flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors ${hasOwnExample ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900' : 'bg-white border-slate-200 text-slate-700'}`;
+            }
+
+            if (overallBadge) {
+                if (isReady) {
+                    overallBadge.textContent = '🎉 已達標！可生成講稿';
+                    overallBadge.className = 'text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+                } else {
+                    overallBadge.textContent = '尚有條件待完成';
+                    overallBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200';
+                }
+            }
+
+            if (genBtn && genBtnText) {
+                if (isReady) {
+                    genBtn.className = `w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-white shadow-lg hover:shadow-xl transform active:scale-[0.99] transition-all flex items-center justify-center gap-3 cursor-pointer ${isPro ? 'bg-teal-600 hover:bg-teal-700' : 'bg-rose-600 hover:bg-rose-700'}`;
+                    genBtnText.textContent = '生成專屬一辯立論稿（開啟講稿視窗）';
+                } else {
+                    genBtn.className = 'w-full py-4 px-6 rounded-2xl font-black text-lg sm:text-xl text-slate-600 bg-slate-200 hover:bg-slate-300 shadow-sm transition-all flex items-center justify-center gap-3 cursor-pointer';
+                    genBtnText.textContent = '🔒 完成上方 2 項條件後解鎖生成講稿';
+                }
+            }
+
+            if (stickyGenBtn && stickyGenBtnText) {
+                if (isReady) {
+                    stickyGenBtn.className = `${isPro ? 'bg-teal-600 hover:bg-teal-700' : 'bg-rose-600 hover:bg-rose-700'} text-white font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer shrink-0 flex items-center gap-1.5`;
+                    stickyGenBtnText.textContent = '📄 生成講稿';
+                } else {
+                    stickyGenBtn.className = 'bg-slate-600 hover:bg-slate-700 text-white font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer shrink-0 flex items-center gap-1.5';
+                    stickyGenBtnText.textContent = '🔒 查看解鎖條件';
+                }
+            }
+        }
+
+        function updateOriginalityAndStickyBar() {
+            const stats = getOriginalityStats();
+            const isPro = appState.side === 'pro';
+
+            // 更新步驟三進度條與徽章
+            const bar = document.getElementById('originality-progress-bar');
+            const mainBadge = document.getElementById('originality-badge-main');
+            const hintEl = document.getElementById('originality-hint');
+            if (bar) bar.style.width = `${stats.progressPct}%`;
+            if (mainBadge) {
+                mainBadge.textContent = stats.badgeText;
+                mainBadge.className = `text-xs font-black px-2.5 py-0.5 rounded-full border ${stats.badgeClass}`;
+            }
+            if (hintEl) {
+                if (stats.level === 'gold') {
+                    hintEl.textContent = '太強了！你們已加入豐富的小組原創觀察，這是一份獨一無二的金牌立論稿！';
+                } else if (stats.level === 'silver') {
+                    hintEl.textContent = `很棒！已完成 ${stats.totalOriginalUnits} 個原創實例，再多寫 1 個就能升級金牌冠軍稿！`;
+                } else {
+                    hintEl.textContent = '目標：至少勾選 2 項論點並寫下 1 個小組真實觀察，解鎖專屬立論稿！';
+                }
+            }
+
+            // 估算目前組裝字數
+            const estimatedWords = buildSpeechHtmlAndPlainText().plainCharCount;
+
+            // 更新底部浮動狀態列
+            const argCountEl = document.getElementById('sticky-arg-count');
+            const exCountEl = document.getElementById('sticky-example-count');
+            const wordCountEl = document.getElementById('sticky-word-count');
+            const stickyBadgeEl = document.getElementById('sticky-badge');
+
+            if (argCountEl) {
+                argCountEl.textContent = stats.totalSelectedArgs;
+                argCountEl.className = isPro ? 'text-teal-600' : 'text-rose-600';
+            }
+            if (exCountEl) exCountEl.textContent = stats.totalOriginalUnits;
+            if (wordCountEl) wordCountEl.textContent = estimatedWords;
+            if (stickyBadgeEl) {
+                stickyBadgeEl.textContent = stats.badgeText.split(' ')[0] + ' ' + stats.badgeText.split(' ')[1].slice(0, 2);
+                stickyBadgeEl.className = `hidden md:inline-block text-[11px] font-black px-2 py-0.5 rounded-full border ${stats.badgeClass}`;
+            }
+
+            updateReadinessUI();
+        }
+
+        // ==========================================
+        // 8. 智慧組稿、講稿呈現視窗、提詞機計時器、AI 順稿與模擬質詢
+        // ==========================================
+        function buildSpeechHtmlAndPlainText() {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const style = SPEECH_STYLES.find(s => s.id === appState.styleId) || SPEECH_STYLES[0];
+            const sideLabel = appState.side === 'pro' ? '正方' : '反方';
+
+            const openingText = style.opening(topic.title, sideLabel, sideData.position);
+            const closingText = style.closing(sideData.position);
+
+            // 收集所有已勾選的論點（內建核心論點 + 小組獨創論點）
+            const bodyItems = [];
+            appState.selectedArgs.forEach((argIdx) => {
+                const arg = sideData.coreArgs[argIdx];
+                if (!arg) return;
+                const key = `${appState.topicId}-${appState.side}-${argIdx}`;
+                const customEx = (appState.customExamples[key] || '').trim();
+                const isOffTopic = appState.argFeedback[key]?.type === 'offtopic';
+                bodyItems.push({
+                    pillar: arg.pillar,
+                    title: arg.title,
+                    content: arg.content,
+                    example: (!isOffTopic && customEx.length > 0) ? customEx : '',
+                    isCustomArg: false
+                });
+            });
+
+            getCurrentCustomArgs().filter(c => c.selected).forEach((cArg) => {
+                bodyItems.push({
+                    pillar: cArg.pillar,
+                    title: cArg.title,
+                    content: cArg.content,
+                    example: '',
+                    isCustomArg: true
+                });
+            });
+
+            const bodyHtmlParts = bodyItems.map((item, idx) => {
+                const trans = style.transitions[idx % style.transitions.length];
+                const pillarTag = getPillarBadgeHtml(item.pillar);
+                const customTag = item.isCustomArg ? '<span class="tag-custom">【🌟 小組獨創】</span>' : '';
+                const exampleSentence = item.example
+                    ? `就拿我們小組的實際觀察來說，${escapeHtml(item.example)}`
+                    : '';
+                return `<p class="leading-relaxed">${trans}${pillarTag}${customTag}<strong>${escapeHtml(item.title)}</strong>。${escapeHtml(item.content)}${exampleSentence}</p>`;
+            });
+
+            // 已勾選的預判攻擊點
+            const attackHtmlParts = appState.selectedAttacks.map((atkIdx, idx) => {
+                const atk = sideData.attacks[atkIdx];
+                if (!atk) return '';
+                const intro = idx === 0 ? style.attackIntro : '此外，我方也要進一步提醒對方辯友：';
+                return `<p class="leading-relaxed">${intro}<span class="tag-attack">【⚡ 預判攻防】</span>${escapeHtml(atk.content)}</p>`;
+            }).filter(Boolean);
+
+            const fullHtml = `
+                <div class="speech-paragraph">
+                    <div class="structure-label text-xs font-black text-amber-700 bg-amber-100/80 inline-block px-2.5 py-0.5 rounded-md mb-1.5">🍞 上層麵包｜破題與立場宣告</div>
+                    <p class="leading-relaxed">${escapeHtml(openingText)}</p>
+                </div>
+                <div class="speech-paragraph space-y-3">
+                    <div class="structure-label text-xs font-black text-rose-700 bg-rose-100/80 inline-block px-2.5 py-0.5 rounded-md mb-1">🥩 中間肉排｜核心論點與小組實例</div>
+                    ${bodyHtmlParts.length > 0 ? bodyHtmlParts.join('') : '<p class="text-slate-400 italic">（請先在步驟三勾選核心論點並填寫小組例子）</p>'}
+                    ${attackHtmlParts.join('')}
+                </div>
+                <div class="speech-paragraph">
+                    <div class="structure-label text-xs font-black text-amber-700 bg-amber-100/80 inline-block px-2.5 py-0.5 rounded-md mb-1.5">🍞 下層麵包｜總結核心價值與呼籲</div>
+                    <p class="leading-relaxed">${escapeHtml(closingText)}</p>
+                </div>
+            `;
+
+            // 計算排除標籤後的純口說字數
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = fullHtml;
+            tempDiv.querySelectorAll('.structure-label, .tag-pragmatic, .tag-responsible, .tag-evolve, .tag-attack, .tag-custom').forEach(el => el.remove());
+            const plainText = (tempDiv.textContent || '').replace(/\s+/g, '');
+
+            return {
+                html: fullHtml,
+                plainCharCount: plainText.length
+            };
+        }
+
+        function handleGenerateButtonClick(shouldRegenerate = true) {
+            const readiness = getReadinessStatus();
+            if (!readiness.isReady) {
+                if (!readiness.hasMinArgs) {
+                    showToast('🔒 請先至少勾選 2 項論點，再來生成一辯立論稿喔！', '💡');
+                    document.getElementById('arguments-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } else if (!readiness.hasOwnExample) {
+                    showToast('✍️ 請在已勾選的論點中，寫下至少 1 個小組自身的真實例子（至少 6 個字）再生成講稿喔！', '💡');
+                    const firstSelectedIdx = appState.selectedArgs[0];
+                    const targetInput = firstSelectedIdx !== undefined ? document.getElementById(`input-ex-${firstSelectedIdx}`) : null;
+                    if (targetInput) {
+                        targetInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        targetInput.focus();
+                        targetInput.classList.add('ring-4', 'ring-amber-400');
+                        setTimeout(() => targetInput.classList.remove('ring-4', 'ring-amber-400'), 2200);
+                    }
+                }
+                return;
+            }
+
+            if (shouldRegenerate) {
+                if (appState.isManuallyEdited && appState.savedSpeechHtml) {
+                    openConfirmModal({
+                        icon: '✍️',
+                        title: '偵測到你們手動修改過講稿內容',
+                        message: '要依照步驟三的最新勾選重新組裝講稿（會自動幫你們備份上一版可隨時復原），還是直接開啟目前的講稿視窗？',
+                        okText: '🔄 依最新勾選重組',
+                        cancelText: '直接開啟目前版本',
+                        onConfirm: () => {
+                            generateSpeech(true);
+                        },
+                        onCancel: () => {
+                            syncModalHeaders();
+                            updateStats();
+                            openSpeechModal();
+                        }
+                    });
+                    return;
+                }
+                generateSpeech(true);
+            } else {
+                if (!appState.savedSpeechHtml) {
+                    generateSpeech(true);
+                } else {
+                    syncModalHeaders();
+                    updateStats();
+                    openSpeechModal();
+                }
+            }
+        }
+
+        function generateSpeech(openModalAfter = true) {
+            const editor = document.getElementById('speech-editor');
+            if (!editor) return;
+
+            if (editor.innerHTML.trim()) {
+                appState.previousSpeechHtml = editor.innerHTML;
+            }
+
+            const built = buildSpeechHtmlAndPlainText();
+            editor.innerHTML = built.html;
+            appState.savedSpeechHtml = built.html;
+            appState.isManuallyEdited = false;
+
+            syncModalHeaders();
+            updateStats();
+            updateUndoButtonVisibility();
+            saveStateToStorage();
+
+            if (openModalAfter) {
+                openSpeechModal();
+                showToast('🎉 已為你們組裝完成專屬漢堡式一辯立論稿！');
+            }
+        }
+
+        function syncModalHeaders() {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const style = SPEECH_STYLES.find(s => s.id === appState.styleId) || SPEECH_STYLES[0];
+            const isPro = appState.side === 'pro';
+            const sideLabel = isPro ? '正方' : '反方';
+            const stats = getOriginalityStats();
+
+            const badgeEl = document.getElementById('current-badge');
+            const origBadgeEl = document.getElementById('modal-originality-badge');
+            const subtitleEl = document.getElementById('modal-topic-subtitle');
+            const metaEl = document.getElementById('modal-student-meta');
+
+            if (badgeEl) {
+                badgeEl.textContent = `${sideLabel}｜${style.name}`;
+                badgeEl.className = `text-xs font-bold px-2.5 py-1 rounded-lg text-white ${isPro ? 'bg-teal-600' : 'bg-rose-600'}`;
+            }
+            if (origBadgeEl) {
+                origBadgeEl.textContent = stats.badgeText;
+                origBadgeEl.className = `text-xs font-black px-2.5 py-1 rounded-lg border no-print ${stats.badgeClass}`;
+            }
+            if (subtitleEl) {
+                subtitleEl.textContent = `辯題：${topic.title}（我方主張：${topic[appState.side].position}）`;
+            }
+
+            const studentParts = [];
+            if (appState.studentInfo.className?.trim()) studentParts.push(`班級：${appState.studentInfo.className.trim()}`);
+            if (appState.studentInfo.groupName?.trim()) studentParts.push(`組別：${appState.studentInfo.groupName.trim()}`);
+            if (appState.studentInfo.speakerName?.trim()) studentParts.push(`一辯：${appState.studentInfo.speakerName.trim()}`);
+
+            if (metaEl) {
+                if (studentParts.length > 0) {
+                    metaEl.textContent = studentParts.join('　｜　');
+                    metaEl.classList.remove('hidden');
+                } else {
+                    metaEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function openSpeechModal() {
+            const modal = document.getElementById('speech-modal');
+            if (!modal) return;
+            syncModalHeaders();
+            updateStats();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSpeechModal() {
+            const modal = document.getElementById('speech-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleTeleprompterMode() {
+            appState.isTeleprompter = !appState.isTeleprompter;
+            const editor = document.getElementById('speech-editor');
+            const btn = document.getElementById('toggle-teleprompter-btn');
+            if (editor) {
+                editor.classList.toggle('teleprompter-mode', appState.isTeleprompter);
+            }
+            if (btn) {
+                btn.innerHTML = appState.isTeleprompter
+                    ? '<span>🏷️ 顯示漢堡結構標籤</span>'
+                    : '<span>👁️ 上台提詞機模式</span>';
+            }
+            saveStateToStorage();
+        }
+
+        function setEditorFontSize(size, shouldSave = true) {
+            appState.editorFontSize = size;
+            const editor = document.getElementById('speech-editor');
+            if (editor) {
+                editor.classList.remove('font-size-sm', 'font-size-md', 'font-size-lg');
+                editor.classList.add(`font-size-${size}`);
+            }
+            ['sm', 'md', 'lg'].forEach(s => {
+                const btn = document.getElementById(`font-btn-${s}`);
+                if (btn) {
+                    btn.className = s === size
+                        ? 'px-2.5 py-1 rounded-lg bg-teal-600 text-white font-bold cursor-pointer'
+                        : 'px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold cursor-pointer';
+                }
+            });
+            if (shouldSave) saveStateToStorage();
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById('timer-toggle-btn');
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                if (btn) {
+                    btn.textContent = '▶ 繼續計時';
+                    btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-lg transition-colors cursor-pointer';
+                }
+            } else {
+                timerInterval = setInterval(() => {
+                    timerSeconds++;
+                    updateTimerDisplay();
+                }, 1000);
+                if (btn) {
+                    btn.textContent = '⏸ 暫停計時';
+                    btn.className = 'bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1 rounded-lg transition-colors cursor-pointer';
+                }
+            }
+        }
+
+        function resetTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            timerSeconds = 0;
+            updateTimerDisplay();
+            const btn = document.getElementById('timer-toggle-btn');
+            if (btn) {
+                btn.textContent = '▶ 開始計時';
+                btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-lg transition-colors cursor-pointer';
+            }
+        }
+
+        function updateTimerDisplay() {
+            const el = document.getElementById('timer-display');
+            if (!el) return;
+            const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+            const secs = String(timerSeconds % 60).padStart(2, '0');
+            el.textContent = `${mins}:${secs}`;
+            if (timerSeconds >= 150) {
+                el.className = 'font-mono font-black text-lg bg-rose-950 px-3 py-0.5 rounded-lg border border-rose-500 text-rose-400';
+            } else if (timerSeconds >= 120) {
+                el.className = 'font-mono font-black text-lg bg-amber-950 px-3 py-0.5 rounded-lg border border-amber-500 text-amber-300';
+            } else {
+                el.className = 'font-mono font-black text-lg bg-slate-800 px-3 py-0.5 rounded-lg border border-slate-700 text-emerald-400';
+            }
+        }
+
+        function getCleanSpokenText() {
+            const editor = document.getElementById('speech-editor');
+            if (!editor) return '';
+            const clone = editor.cloneNode(true);
+            clone.querySelectorAll('.structure-label, .tag-pragmatic, .tag-responsible, .tag-evolve, .tag-attack, .tag-custom').forEach(el => el.remove());
+
+            const blocks = clone.querySelectorAll('p');
+            if (blocks.length > 0) {
+                return Array.from(blocks)
+                    .map(p => (p.innerText || p.textContent || '').replace(/\s+/g, ' ').trim())
+                    .filter(Boolean)
+                    .join('\n\n');
+            }
+            return (clone.innerText || clone.textContent || '').trim();
+        }
+
+        function updateStats() {
+            const cleanText = getCleanSpokenText();
+            const charCount = cleanText.replace(/\s+/g, '').length;
+            const totalSeconds = Math.ceil((charCount / 180) * 60);
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+
+            const wordCountEl = document.getElementById('word-count');
+            const readTimeEl = document.getElementById('read-time');
+            const targetStatusEl = document.getElementById('target-status');
+            const warningEl = document.getElementById('word-warning');
+
+            if (wordCountEl) wordCountEl.textContent = charCount;
+            if (readTimeEl) readTimeEl.textContent = `${mins} 分 ${secs} 秒`;
+
+            if (charCount >= 200) {
+                if (targetStatusEl) {
+                    targetStatusEl.textContent = '✅ 已達 200 字標準';
+                    targetStatusEl.className = 'font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full text-xs';
+                }
+                if (warningEl) warningEl.classList.add('hidden');
+            } else {
+                if (targetStatusEl) {
+                    targetStatusEl.textContent = `💪 還差 ${200 - charCount} 字達標`;
+                    targetStatusEl.className = 'font-bold text-amber-800 bg-amber-100 border border-amber-300 px-3 py-1 rounded-full text-xs';
+                }
+                if (warningEl) warningEl.classList.remove('hidden');
+            }
+        }
+
+        function onManualSpeechEdit() {
+            const editor = document.getElementById('speech-editor');
+            if (!editor) return;
+            if (!appState.isManuallyEdited && appState.savedSpeechHtml) {
+                appState.previousSpeechHtml = appState.savedSpeechHtml;
+            }
+            appState.savedSpeechHtml = editor.innerHTML;
+            appState.isManuallyEdited = true;
+            updateStats();
+            updateUndoButtonVisibility();
+            saveStateToStorage();
+        }
+
+        function updateUndoButtonVisibility() {
+            const btn = document.getElementById('btn-undo-speech');
+            if (!btn) return;
+            if (appState.previousSpeechHtml && appState.previousSpeechHtml !== appState.savedSpeechHtml) {
+                btn.classList.remove('hidden');
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        function undoSpeechEdit() {
+            if (!appState.previousSpeechHtml) return;
+            const editor = document.getElementById('speech-editor');
+            const current = editor.innerHTML;
+            editor.innerHTML = appState.previousSpeechHtml;
+            appState.savedSpeechHtml = appState.previousSpeechHtml;
+            appState.previousSpeechHtml = current;
+            updateStats();
+            updateUndoButtonVisibility();
+            saveStateToStorage();
+            showToast('↩️ 已復原上一版講稿內容！');
+        }
+
+        function requestRegenerateSpeech() {
+            const readiness = getReadinessStatus();
+            if (!readiness.isReady) {
+                closeSpeechModal();
+                handleGenerateButtonClick(true);
+                return;
+            }
+            openConfirmModal({
+                icon: '🔄',
+                title: '確定要依最新勾選重新組裝講稿嗎？',
+                message: '這會依照步驟三目前的勾選與例子重新產生講稿（原本的版本會自動備份，可按「復原上一版」找回）。',
+                okText: '確定重新組裝',
+                cancelText: '先不要',
+                onConfirm: () => {
+                    generateSpeech(false);
+                    showToast('🔄 已依照最新勾選重新組裝講稿！');
+                }
+            });
+        }
+
+        async function aiSmoothFullSpeech() {
+            const editor = document.getElementById('speech-editor');
+            const btn = document.getElementById('btn-ai-smooth');
+            const cleanText = getCleanSpokenText();
+
+            if (cleanText.replace(/\s+/g, '').length < 60) {
+                showToast('✍️ 講稿內容還太短，請先組裝完整講稿再使用 AI 全文順稿喔！');
+                return;
+            }
+
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const style = SPEECH_STYLES.find(s => s.id === appState.styleId) || SPEECH_STYLES[0];
+            const sideLabel = appState.side === 'pro' ? '正方' : '反方';
+
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>✨ AI 正在順稿銜接中...</span>';
+
+            try {
+                const sysPrompt = `你是台灣國中辯論指導老師。請幫學生將一辯立論稿進行「口語銜接潤飾」：
+1. 嚴格保留學生原本的所有核心論點、小組真實觀察例子與立場，絕對不可刪減事實或編造虛假數據。
+2. 優化段落之間的轉折詞與口說節奏，讓唸起來更像國中生自然、流暢、有感染力的演說（符合指定的發言風格）。
+3. 總字數務必維持在 220 字以上，並以 JSON 格式回傳三段結構：opening（破題立場）、bodyParagraphs（中間論點段落陣列）、closing（結尾呼籲）。`;
+
+                const userPrompt = `辯題：${topic.title}\n立場：${sideLabel}（${topic[appState.side].position}）\n發言風格：${style.name}（${style.desc}）\n目前講稿全文：\n${cleanText}`;
+
+                const schema = {
+                    type: "OBJECT",
+                    properties: {
+                        opening: { type: "STRING" },
+                        bodyParagraphs: {
+                            type: "ARRAY",
+                            items: { type: "STRING" }
+                        },
+                        closing: { type: "STRING" }
+                    },
+                    required: ["opening", "bodyParagraphs", "closing"]
+                };
+
+                const rawReply = await callGeminiWithFallback(userPrompt, sysPrompt, {
+                    useThinking: true,
+                    responseSchema: schema,
+                    taskLabel: 'AI 全文順稿',
+                    maxOutputTokens: 2048
+                });
+
+                const res = safeParseJson(rawReply);
+                if (res && res.opening && Array.isArray(res.bodyParagraphs) && res.closing) {
+                    appState.previousSpeechHtml = editor.innerHTML;
+                    const smoothedHtml = `
+                        <div class="speech-paragraph">
+                            <div class="structure-label text-xs font-black text-amber-700 bg-amber-100/80 inline-block px-2.5 py-0.5 rounded-md mb-1.5">🍞 上層麵包｜破題與立場宣告</div>
+                            <p class="leading-relaxed">${escapeHtml(res.opening.trim())}</p>
+                        </div>
+                        <div class="speech-paragraph space-y-3">
+                            <div class="structure-label text-xs font-black text-rose-700 bg-rose-100/80 inline-block px-2.5 py-0.5 rounded-md mb-1">🥩 中間肉排｜核心論點與小組實例</div>
+                            ${res.bodyParagraphs.map(p => `<p class="leading-relaxed">${escapeHtml(String(p).trim())}</p>`).join('')}
+                        </div>
+                        <div class="speech-paragraph">
+                            <div class="structure-label text-xs font-black text-amber-700 bg-amber-100/80 inline-block px-2.5 py-0.5 rounded-md mb-1.5">🍞 下層麵包｜總結核心價值與呼籲</div>
+                            <p class="leading-relaxed">${escapeHtml(res.closing.trim())}</p>
+                        </div>
+                    `;
+                    editor.innerHTML = smoothedHtml;
+                    appState.savedSpeechHtml = smoothedHtml;
+                    appState.isManuallyEdited = true;
+                    updateStats();
+                    updateUndoButtonVisibility();
+                    saveStateToStorage();
+                    showToast('✨ AI 全文順稿完成！語氣更自然流暢了（不習慣可按「復原上一版」喔）！');
+                }
+            } catch (err) {
+                showToast('⚠️ AI 全文順稿目前忙線中，你們原本的講稿已經很完整囉！');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
+        async function runAiOpponentCrossExam() {
+            const btn = document.getElementById('btn-mock-cross');
+            const resultBox = document.getElementById('mock-cross-result');
+            const cleanText = getCleanSpokenText();
+
+            if (cleanText.replace(/\s+/g, '').length < 60) {
+                showToast('✍️ 請先生成完整講稿，再來挑戰對手質詢喔！');
+                return;
+            }
+
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const mySideLabel = appState.side === 'pro' ? '正方' : '反方';
+            const oppSideLabel = appState.side === 'pro' ? '反方' : '正方';
+            const oppPosition = appState.side === 'pro' ? topic.con.position : topic.pro.position;
+
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '🔥 對手正在研究你們的破綻...';
+
+            try {
+                const sysPrompt = `你是國中辯論賽中經驗豐富的${oppSideLabel}二辯。請針對我方剛發表的一辯立論稿，提出 1 個最犀利、符合國中生思維的「質詢反問句」（question），並提供 2 個簡短的「小組防守思考方向提示」（defenseHints，引導學生自己想怎麼回答，不要直接給完整背誦稿）。`;
+                const userPrompt = `辯題：${topic.title}\n我方立場（${mySideLabel}）：${topic[appState.side].position}\n對手立場（${oppSideLabel}）：${oppPosition}\n我方一辯講稿內容：\n${cleanText}`;
+
+                const schema = {
+                    type: "OBJECT",
+                    properties: {
+                        question: { type: "STRING" },
+                        defenseHints: {
+                            type: "ARRAY",
+                            items: { type: "STRING" }
+                        }
+                    },
+                    required: ["question", "defenseHints"]
+                };
+
+                const rawReply = await callGeminiWithFallback(userPrompt, sysPrompt, {
+                    useThinking: true,
+                    responseSchema: schema,
+                    taskLabel: 'AI 模擬對手質詢',
+                    maxOutputTokens: 1024
+                });
+
+                const res = safeParseJson(rawReply);
+                if (res && res.question) {
+                    resultBox.classList.remove('hidden');
+                    const hints = Array.isArray(res.defenseHints) ? res.defenseHints : [];
+                    resultBox.innerHTML = `
+                        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3">
+                            <div class="text-xs font-black text-rose-700 mb-1">🎯 對方辯友（${oppSideLabel}）犀利提問：</div>
+                            <p class="font-bold text-slate-900 leading-relaxed">「${escapeHtml(res.question)}」</p>
+                        </div>
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                            <div class="text-xs font-black text-amber-800 mb-1">🛡️ 小組防守討論思考提示（跟組員討論看看怎麼回擊）：</div>
+                            <ul class="list-disc list-inside space-y-1 text-xs sm:text-sm text-slate-700">
+                                ${hints.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                    showToast('🔥 對手提出質詢了！快跟組員討論看看怎麼見招拆招！');
+                }
+            } catch (err) {
+                showToast('⚠️ AI 模擬對手目前忙線中，稍後再試一次喔！');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        // ==========================================
+        // 9. 一鍵下載圖片檔、複製講稿、30 秒上手示範與通用工具
+        // ==========================================
+        /**
+         * 中文與英數混排自動換行計算工具（避免標點符號出現在行首）
+         */
+        function wrapCanvasLines(ctx, text, maxWidth) {
+            const noStartPunct = new Set(['，', '。', '、', '！', '？', '；', '：', '」', '』', '）', '〉', '》', '】', '〕', ',', '.', '!', '?', ';', ':', ')']);
+            const rawParagraphs = String(text || '').split(/\n+/);
+            const resultLines = [];
+
+            rawParagraphs.forEach(para => {
+                const trimmed = para.trim();
+                if (!trimmed) return;
+                let currentLine = '';
+
+                for (let i = 0; i < trimmed.length; i++) {
+                    const ch = trimmed[i];
+                    const testLine = currentLine + ch;
+                    const width = ctx.measureText(testLine).width;
+
+                    if (width > maxWidth && currentLine.length > 0) {
+                        if (noStartPunct.has(ch)) {
+                            // 若超出寬度的剛好是句尾標點，併入當前行再換行
+                            resultLines.push(testLine);
+                            currentLine = '';
+                        } else {
+                            resultLines.push(currentLine);
+                            currentLine = ch;
+                        }
+                    } else {
+                        currentLine = testLine;
+                    }
+                }
+                if (currentLine) resultLines.push(currentLine);
+            });
+
+            return resultLines;
+        }
+
+        /**
+         * 繪製圓角矩形路徑輔助函式
+         */
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+        }
+
+        /**
+         * 將專屬一辯立論稿繪製成高解析度圖卡並下載為本機 PNG 圖片檔
+         */
+        function downloadSpeechAsImage() {
+            const btn = document.getElementById('btn-download-img');
+            const editor = document.getElementById('speech-editor');
+            if (!editor) return;
+
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const style = SPEECH_STYLES.find(s => s.id === appState.styleId) || SPEECH_STYLES[0];
+            const isPro = appState.side === 'pro';
+            const sideLabel = isPro ? '正方' : '反方';
+            const stats = getOriginalityStats();
+            const cleanText = getCleanSpokenText();
+            const charCount = cleanText.replace(/\s+/g, '').length;
+            const totalSeconds = Math.ceil((charCount / 180) * 60);
+            const readTimeText = `${Math.floor(totalSeconds / 60)} 分 ${totalSeconds % 60} 秒`;
+
+            // 擷取講稿各段落（保留漢堡結構分段，同時過濾內嵌方括號標籤讓閱讀更清爽）
+            const sections = [];
+            const paraNodes = editor.querySelectorAll('.speech-paragraph');
+            if (paraNodes.length > 0) {
+                paraNodes.forEach(secNode => {
+                    const clone = secNode.cloneNode(true);
+                    const labelEl = clone.querySelector('.structure-label');
+                    const labelText = labelEl ? labelEl.textContent.trim() : '';
+                    if (labelEl) labelEl.remove();
+
+                    clone.querySelectorAll('.tag-pragmatic, .tag-responsible, .tag-evolve, .tag-attack, .tag-custom').forEach(el => el.remove());
+
+                    const subParas = [];
+                    const pTags = clone.querySelectorAll('p');
+                    if (pTags.length > 0) {
+                        pTags.forEach(p => {
+                            const t = (p.innerText || p.textContent || '').replace(/\s+/g, ' ').trim();
+                            if (t) subParas.push(t);
+                        });
+                    } else {
+                        const t = (clone.innerText || clone.textContent || '').trim();
+                        if (t) subParas.push(t);
+                    }
+
+                    if (subParas.length > 0) {
+                        sections.push({ label: labelText, paragraphs: subParas });
+                    }
+                });
+            }
+
+            if (sections.length === 0 && cleanText) {
+                sections.push({
+                    label: '🎤 一辯立論講稿全文',
+                    paragraphs: cleanText.split(/\n+/).map(s => s.trim()).filter(Boolean)
+                });
+            }
+
+            if (sections.length === 0) {
+                showToast('⚠️ 目前講稿內容是空的喔，請先生成講稿再下載圖片！');
+                return;
+            }
+
+            const origBtnHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span>⏳ 正在產生圖卡...</span>';
+            }
+
+            try {
+                const scale = 2; // 2x Retina 高解析度，在 iPad 與電腦上放大依然清晰銳利
+                const canvasWidth = 1040;
+                const outerPad = 40;
+                const cardX = outerPad;
+                const cardW = canvasWidth - outerPad * 2;
+                const innerPad = 48;
+                const contentW = cardW - innerPad * 2;
+                const fontFamily = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+
+                // 建立量測用畫布計算總高度
+                const measureCanvas = document.createElement('canvas');
+                const mCtx = measureCanvas.getContext('2d');
+
+                // 組裝基本資料列
+                const studentParts = [];
+                if (appState.studentInfo.className?.trim()) studentParts.push(`班級：${appState.studentInfo.className.trim()}`);
+                if (appState.studentInfo.groupName?.trim()) studentParts.push(`組別：${appState.studentInfo.groupName.trim()}`);
+                if (appState.studentInfo.speakerName?.trim()) studentParts.push(`一辯：${appState.studentInfo.speakerName.trim()}`);
+                const hasStudentMeta = studentParts.length > 0;
+
+                // 計算各區高度
+                const headerH = 168;
+                const metaBoxH = hasStudentMeta ? 132 : 96;
+                let bodyTotalH = 0;
+
+                const renderedSections = sections.map(sec => {
+                    mCtx.font = `500 26px ${fontFamily}`;
+                    const wrappedParas = sec.paragraphs.map(pText => wrapCanvasLines(mCtx, pText, contentW - 36));
+                    const labelH = sec.label ? 44 : 0;
+                    const parasH = wrappedParas.reduce((sum, lines) => sum + lines.length * 42 + 16, 0);
+                    const boxH = 24 + labelH + parasH + 10;
+                    bodyTotalH += boxH + 22;
+                    return { label: sec.label, wrappedParas, boxH };
+                });
+
+                const footerH = 74;
+                const cardH = headerH + 28 + metaBoxH + 28 + bodyTotalH + 10 + footerH;
+                const canvasHeight = cardH + outerPad * 2;
+
+                // 建立正式繪圖畫布
+                const canvas = document.createElement('canvas');
+                canvas.width = canvasWidth * scale;
+                canvas.height = canvasHeight * scale;
+                const ctx = canvas.getContext('2d');
+                ctx.scale(scale, scale);
+
+                // 1. 外層背景
+                ctx.fillStyle = isPro ? '#f0fdfa' : '#fff1f2';
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+                // 2. 主卡片白底與外框
+                ctx.save();
+                ctx.shadowColor = 'rgba(15, 23, 42, 0.10)';
+                ctx.shadowBlur = 24;
+                ctx.shadowOffsetY = 8;
+                drawRoundedRect(ctx, cardX, outerPad, cardW, cardH, 28);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.restore();
+
+                drawRoundedRect(ctx, cardX, outerPad, cardW, cardH, 28);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = isPro ? '#99f6e4' : '#fecdd3';
+                ctx.stroke();
+
+                // 3. 頂部陣營漸層橫幅（裁切卡片上方圓角）
+                ctx.save();
+                drawRoundedRect(ctx, cardX, outerPad, cardW, cardH, 28);
+                ctx.clip();
+
+                const grad = ctx.createLinearGradient(cardX, outerPad, cardX + cardW, outerPad + headerH);
+                if (isPro) {
+                    grad.addColorStop(0, '#0d9488');
+                    grad.addColorStop(1, '#059669');
+                } else {
+                    grad.addColorStop(0, '#d97706');
+                    grad.addColorStop(1, '#e11d48');
+                }
+                ctx.fillStyle = grad;
+                ctx.fillRect(cardX, outerPad, cardW, headerH);
+
+                // 橫幅裝飾圓圈
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+                ctx.beginPath();
+                ctx.arc(cardX + cardW - 60, outerPad + 30, 110, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 橫幅文字
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.font = `700 20px ${fontFamily}`;
+                ctx.fillText('🎤 國中辯論新手工作坊｜漢堡式一辯立論卡', cardX + innerPad, outerPad + 54);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 36px ${fontFamily}`;
+                ctx.fillText(`${sideLabel}立場：${sideData.position}`, cardX + innerPad, outerPad + 106);
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+                ctx.font = `700 21px ${fontFamily}`;
+                ctx.fillText(`發言風格：${style.icon} ${style.name}　｜　${stats.badgeText}`, cardX + innerPad, outerPad + 144);
+                ctx.restore();
+
+                // 4. 辯題與小組資訊卡
+                let curY = outerPad + headerH + 28;
+                drawRoundedRect(ctx, cardX + innerPad, curY, contentW, metaBoxH, 18);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.stroke();
+
+                ctx.fillStyle = '#1e293b';
+                ctx.font = `900 22px ${fontFamily}`;
+                ctx.fillText(`📌 辯題：${topic.title}`, cardX + innerPad + 24, curY + 38);
+
+                ctx.fillStyle = '#475569';
+                ctx.font = `700 20px ${fontFamily}`;
+                ctx.fillText(`📝 純講稿字數：${charCount} 字　｜　⏱️ 預估上台朗讀時間：${readTimeText}`, cardX + innerPad + 24, curY + 74);
+
+                if (hasStudentMeta) {
+                    ctx.fillStyle = isPro ? '#0f766e' : '#be123c';
+                    ctx.font = `900 20px ${fontFamily}`;
+                    ctx.fillText(`👥 ${studentParts.join('　｜　')}`, cardX + innerPad + 24, curY + 110);
+                }
+
+                curY += metaBoxH + 28;
+
+                // 5. 漢堡式三段講稿內容區
+                renderedSections.forEach((sec, sIdx) => {
+                    drawRoundedRect(ctx, cardX + innerPad, curY, contentW, sec.boxH, 18);
+                    ctx.fillStyle = sIdx === 1 ? '#fffbfb' : '#fffdf7';
+                    ctx.fill();
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = sIdx === 1 ? '#fecdd3' : '#fde68a';
+                    ctx.stroke();
+
+                    let textY = curY + 36;
+                    if (sec.label) {
+                        ctx.fillStyle = sIdx === 1 ? '#be123c' : '#b45309';
+                        ctx.font = `900 20px ${fontFamily}`;
+                        ctx.fillText(sec.label, cardX + innerPad + 20, textY);
+                        textY += 40;
+                    }
+
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = `500 26px ${fontFamily}`;
+                    sec.wrappedParas.forEach(lines => {
+                        lines.forEach(line => {
+                            ctx.fillText(line, cardX + innerPad + 20, textY);
+                            textY += 42;
+                        });
+                        textY += 16;
+                    });
+
+                    curY += sec.boxH + 22;
+                });
+
+                // 6. 底部頁尾資訊
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(cardX + innerPad, curY + 6);
+                ctx.lineTo(cardX + cardW - innerPad, curY + 6);
+                ctx.stroke();
+
+                const dateStr = new Date().toLocaleDateString('zh-TW');
+                ctx.fillStyle = '#64748b';
+                ctx.font = `700 18px ${fontFamily}`;
+                ctx.fillText('班級經營核心基石：【務實】解決問題 ・【負責】自律承擔 ・【進化】自主成長', cardX + innerPad, curY + 42);
+                ctx.textAlign = 'right';
+                ctx.fillText(`匯出日期：${dateStr}`, cardX + cardW - innerPad, curY + 42);
+                ctx.textAlign = 'left';
+
+                // 7. 匯出 PNG 並觸發本機下載
+                const groupTag = [appState.studentInfo.className, appState.studentInfo.groupName, appState.studentInfo.speakerName]
+                    .map(s => (s || '').trim().replace(/[\\/:*?"<>|]/g, ''))
+                    .filter(Boolean)
+                    .join('_');
+                const fileName = `一辯立論稿_${sideLabel}${groupTag ? '_' + groupTag : ''}.png`;
+
+                const triggerDownload = (url, shouldRevoke = false) => {
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    if (shouldRevoke) {
+                        setTimeout(() => URL.revokeObjectURL(url), 1500);
+                    }
+                    showToast(`🖼️ 已將「${fileName}」下載至本機端！`, '🎉');
+                };
+
+                if (canvas.toBlob) {
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            const blobUrl = URL.createObjectURL(blob);
+                            triggerDownload(blobUrl, true);
+                        } else {
+                            triggerDownload(canvas.toDataURL('image/png'), false);
+                        }
+                    }, 'image/png');
+                } else {
+                    triggerDownload(canvas.toDataURL('image/png'), false);
+                }
+            } catch (err) {
+                showToast('⚠️ 圖片產生時發生小狀況，請先使用「一鍵複製講稿」保存文字喔！');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origBtnHtml;
+                }
+            }
+        }
+
+        function copySpeech() {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideLabel = appState.side === 'pro' ? '正方' : '反方';
+            const style = SPEECH_STYLES.find(s => s.id === appState.styleId) || SPEECH_STYLES[0];
+            const cleanText = getCleanSpokenText();
+
+            const headerLines = [`【國中辯論一辯立論稿】`, `辯題：${topic.title}`, `陣營與風格：${sideLabel}（${topic[appState.side].position}）｜${style.name}`];
+            const studentParts = [];
+            if (appState.studentInfo.className?.trim()) studentParts.push(`班級：${appState.studentInfo.className.trim()}`);
+            if (appState.studentInfo.groupName?.trim()) studentParts.push(`組別：${appState.studentInfo.groupName.trim()}`);
+            if (appState.studentInfo.speakerName?.trim()) studentParts.push(`一辯：${appState.studentInfo.speakerName.trim()}`);
+            if (studentParts.length > 0) headerLines.push(studentParts.join('｜'));
+
+            const fullCopyText = `${headerLines.join('\n')}\n------------------------------\n${cleanText}`;
+
+            // 優先採用相容於 iFrame 的 textarea + document.execCommand('copy')
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = fullCopyText;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (ok) {
+                    showToast('📋 已複製純淨講稿（含標頭、已自動排除標籤）！');
+                    return;
+                }
+            } catch (e) {}
+
+            // 備援使用 Clipboard API
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fullCopyText)
+                    .then(() => showToast('📋 已複製純淨講稿（含標頭、已自動排除標籤）！'))
+                    .catch(() => showToast('⚠️ 請手動全選講稿文字進行複製喔！'));
+            } else {
+                showToast('⚠️ 請手動全選講稿文字進行複製喔！');
+            }
+        }
+
+        function toggleQuickGuide() {
+            const card = document.getElementById('quick-guide-card');
+            if (!card) return;
+            card.classList.toggle('hidden');
+            appState.guideCollapsed = card.classList.contains('hidden');
+            saveStateToStorage();
+        }
+
+        function loadDemoExample() {
+            const topic = DEBATE_TOPICS.find(t => t.id === appState.topicId);
+            const sideData = topic[appState.side];
+            const firstIdx = appState.selectedArgs.length > 0 ? appState.selectedArgs[0] : 0;
+            if (!appState.selectedArgs.includes(firstIdx)) {
+                appState.selectedArgs.push(firstIdx);
+            }
+            if (appState.selectedArgs.length < 2 && sideData.coreArgs.length > 1) {
+                const secondIdx = firstIdx === 0 ? 1 : 0;
+                appState.selectedArgs.push(secondIdx);
+            }
+            appState.selectedArgs.sort((a, b) => a - b);
+
+            const demoExamplesMap = {
+                'lunch-pro': '像我們班上禮拜三營養午餐有茄子和三色豆，全班幾乎有一半的人都倒進廚餘桶，下午上數學課好幾個同學都喊肚子餓。',
+                'lunch-con': '昨天我們算過學校附近的便當店，一個有肉有菜的便當至少要 100 元，比學校營養午餐貴了快一倍，對許多家庭來說負擔很大。',
+                'uniform-pro': '這週早上只有 16 度、中午卻熱到 26 度，穿統一長袖運動服跑完操場整件都濕答答的，下午上課真的很難專心。',
+                'uniform-con': '上次校外教學穿便服時，班上就有同學為了挑衣服早上差點遲到，還一直互相比較誰的鞋子比較貴。',
+                'seating-pro': '我們組有一位同學有輕微散光又怕冷氣直吹，如果能自主選位，他就能挑到看得清楚又不會頭痛的位子。',
+                'seating-con': '我現在最好的朋友，其實就是國一開學時老師排座位剛好坐我隔壁，本來不熟卻因為一起討論作業才變好朋友的。',
+                'phone-pro': '我在家寫功課只要手機放在桌上，平均每十分鐘就會忍不住點開群組看訊息，集中保管真的能讓我專心很多。',
+                'phone-con': '上週五放學前突然下大雨，如果下課能傳訊息提醒爸媽帶雨衣來接，就不用淋濕回家或全班擠在學務處排隊打電話了。',
+                'ai-pro': '昨天晚上十點寫理化習題卡關，家裡又沒人會解，我請 AI 一步步拆解公式觀念，終於徹底搞懂怎麼算了。',
+                'ai-con': '之前有同學做報告直接照抄 AI 寫的資料，結果裡面竟然出現歷史上根本沒發生過的假事件，被老師點出來超尷尬。',
+                'allowance-pro': '我從這學期開始練習每個月把 600 元零用錢分成文具費、點心費和儲蓄，上個月成功存到錢買了喜歡的課外書！',
+                'allowance-con': '像上個月剛好要繳班費、買參考書又要買同學的生日禮物，有需要再跟爸媽討論申請，反而比較有彈性不會不夠用。'
+            };
+
+            const demoText = demoExamplesMap[`${appState.topicId}-${appState.side}`] || '我們組員昨天在班上做了一個小調查，發現有超過七成的同學都有切身感受，這正好證明了我方論點非常貼近現實需求。';
+            const key = `${appState.topicId}-${appState.side}-${firstIdx}`;
+            appState.customExamples[key] = demoText;
+            delete appState.argFeedback[key];
+
+            renderTopicDetails();
+            updateOriginalityAndStickyBar();
+            saveStateToStorage();
+
+            const targetInput = document.getElementById(`input-ex-${firstIdx}`);
+            if (targetInput) {
+                targetInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetInput.classList.add('ring-4', 'ring-indigo-400');
+                setTimeout(() => targetInput.classList.remove('ring-4', 'ring-indigo-400'), 2000);
+            }
+            showToast('🎯 已幫你們填入一個示範例子！你們可以改成自己班上更真實的故事，或直接按「生成講稿」體驗喔！');
+        }
+
+        function requestResetAll() {
+            openConfirmModal({
+                icon: '🗑️',
+                title: '確定要清空這台裝置的討論紀錄嗎？',
+                message: '這會清除你們目前輸入的所有例子、獨創論點與修改過的講稿，恢復成全新的空白狀態（老師設定的 API Key 不會被清除）。',
+                okText: '確定清空重來',
+                cancelText: '先不要',
+                onConfirm: () => {
+                    try {
+                        localStorage.removeItem(STORAGE_KEY_STATE);
+                    } catch (e) {}
+                    appState = getDefaultState();
+                    syncStudentInfoInputs();
+                    document.getElementById('topic-select').value = appState.topicId;
+                    document.getElementById('quick-guide-card').classList.remove('hidden');
+                    renderStyles();
+                    renderTopicDetails();
+                    updateThemeColors();
+                    generateSpeech(false);
+                    updateOriginalityAndStickyBar();
+                    showToast('✨ 已清空討論紀錄，祝你們這組討論順利！');
+                }
+            });
+        }
+
+        function openConfirmModal({ icon = '🤔', title = '確認操作', message = '', okText = '確定執行', cancelText = '先不要', onConfirm = null, onCancel = null }) {
+            document.getElementById('confirm-icon').textContent = icon;
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            document.getElementById('confirm-ok-btn').textContent = okText;
+            document.getElementById('confirm-cancel-btn').textContent = cancelText;
+
+            confirmOkCallback = onConfirm;
+            confirmCancelCallback = onCancel;
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            okBtn.onclick = () => {
+                const cb = confirmOkCallback;
+                closeConfirmModal(false);
+                if (typeof cb === 'function') cb();
+            };
+
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            cancelBtn.onclick = () => {
+                const cb = confirmCancelCallback;
+                closeConfirmModal(false);
+                if (typeof cb === 'function') cb();
+            };
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal(runCancel = false) {
+            const cb = confirmCancelCallback;
+            confirmOkCallback = null;
+            confirmCancelCallback = null;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (runCancel && typeof cb === 'function') cb();
+        }
+
+        function showToast(msg, icon = '✨') {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-msg');
+            const iconEl = document.getElementById('toast-icon');
+            if (!box || !msgEl) return;
+
+            msgEl.textContent = msg;
+            if (iconEl) iconEl.textContent = icon;
+
+            box.classList.remove('translate-y-20', 'opacity-0');
+            box.classList.add('translate-y-0', 'opacity-100');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+                box.classList.remove('translate-y-0', 'opacity-100');
+            }, 3400);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeParseJson(rawText) {
+            const cleaned = String(rawText || '')
+                .replace(/^\x60{3}(?:json)?\s*/i, '')
+                .replace(/\s*\x60{3}$/i, '')
+                .trim();
+            return JSON.parse(cleaned);
+        }
+    </script>
+</body>
+</html>
